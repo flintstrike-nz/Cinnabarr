@@ -41,7 +41,22 @@ To use a different engine version, build with `--build-arg ENGINE_REF=<branch or
 | Port `8989` | The web interface. |
 | Port `51413` (TCP and UDP) | The engine's torrent port. Forward it on your router if you want other peers to reach you. It can be changed in **Settings → Download Clients**; if you change it, publish the new port. |
 
+| Ports `50000-50100` (UDP) | Game streams to the TV (WebRTC). Keep them on the home network: don't forward them on your router. Change them with `CINNABARR_PLAY_UDP_PORTS`, and publish the same range. |
+
 If you start the container with `--user`, PUID and PGID are ignored and that user must own `/config` and be able to write to the media folders.
+
+## Streaming games from the server
+
+The image includes `cinnabarr-play`, the game streamer ([JELLYFIN.md](JELLYFIN.md) sections 3 and 9). Cinnabarr starts it the first time a game is streamed. It plays the game on the server and sends it to the TV as video.
+
+- **GPU (recommended):** install the NVIDIA Container Toolkit on the host. `docker-compose.yml` already asks for the GPU (`deploy.resources`) and sets `NVIDIA_DRIVER_CAPABILITIES` to include `video`, which video encoding needs. The streamer then uses NVENC. Check it with `docker exec cinnabarr nvidia-smi`.
+- **No GPU:** remove the `deploy:` block. Streams then use the CPU (x264), which is fine for 8- and 16-bit consoles. GameCube, Wii and PS2 need a GPU in any case (step G7c).
+- **Settings**, as environment variables:
+  - `CINNABARR_PLAY_ENCODER`: `auto` (the default), `nvenc` or `x264`.
+  - `CINNABARR_PLAY_UDP_PORTS`: the WebRTC ports. The default is `50000-50100`, and it must match the published range.
+- **Cores** (the emulators): Cinnabarr doesn't ship them. Download each one at your request with `POST /api/v5/game/cores/<name>/download` (`GET /api/v5/game/cores` lists them); they are stored in `/config/play/cores`.
+- **BIOS files:** each core looks for them under its own file names in `/config/play/system`. Cinnabarr doesn't include any.
+- **If the TV shows nothing:** the stream runs over the published UDP ports, and Docker's default network usually handles that. If streams never start, run the container with `network_mode: host` (and drop the `ports:` list): the streamer then sees the server's real address.
 
 ## Hard links and the same file system
 

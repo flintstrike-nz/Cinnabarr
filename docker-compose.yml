@@ -16,11 +16,23 @@ services:
       - PUID=1000
       - PGID=1000
       - TZ=Pacific/Auckland
+      - NVIDIA_DRIVER_CAPABILITIES=compute,video,graphics,utility
     ports:
       - "8989:8989"          # the web interface
       - "51413:51413"        # the engine's torrent port (TCP)
       - "51413:51413/udp"    # and UDP
+      - "50000-50100:50000-50100/udp"   # game streams (WebRTC) to the TV; keep on the home network
     volumes:
       - ./config:/config
       - /path/to/tv:/tv
       - /path/to/movies:/movies
+      # - /path/to/games:/games   # ROMs, if you use the Games library
+    # Streaming games uses the NVIDIA GPU for video encoding (and, later, for the heavier consoles). Needs the NVIDIA
+    # Container Toolkit on the host. Without a GPU, remove this block: streams then use the CPU (x264).
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu, video, graphics, compute]
