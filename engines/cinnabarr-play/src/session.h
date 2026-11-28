@@ -40,7 +40,7 @@ struct SessionOptions {
 //   u8 version (1), u8 port, u16 buttons (libretro joypad bits), i16 left x, left y, right x, right y
 constexpr size_t InputMessageSize = 12;
 
-class Session {
+class Session : public std::enable_shared_from_this<Session> {
 public:
     Session(std::string id, SessionOptions options);
     ~Session();
@@ -48,6 +48,7 @@ public:
     Session &operator=(const Session &) = delete;
 
     // Loads the game and returns the WebRTC offer (all ICE candidates included). Throws with a reason.
+    // The session must be owned by a shared_ptr: network callbacks hold it weakly.
     std::string start();
 
     // The browser's answer to the offer.

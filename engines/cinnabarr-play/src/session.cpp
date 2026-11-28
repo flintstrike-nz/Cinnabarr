@@ -30,6 +30,14 @@ Session::~Session() {
         thread_.join();
     }
     if (pc_) {
+        // Network callbacks hold the session weakly, so none can run on it from here on; drop them anyway.
+        pc_->onStateChange(nullptr);
+        if (videoTrack_) {
+            videoTrack_->onOpen(nullptr);
+        }
+        if (input_) {
+            input_->onMessage(nullptr, nullptr);
+        }
         pc_->close();
     }
     // The core goes last: its destructor writes battery saves.
@@ -78,6 +86,9 @@ std::string Session::start() {
     video_ = std::make_unique<VideoEncoder>(options_.encoder, options_.bitrateKbps, core_->fps());
     audio_ = std::make_unique<AudioEncoder>(core_->sampleRate());
 
+    // Callbacks from libdatachannel's threads may outlive this object; they hold it weakly.
+    std::weak_ptr<Session> weak = weak_from_this();
+
     rtc::Configuration config;
     config.disableAutoNegotiation = true;
     if (options_.portRangeBegin && options_.portRangeEnd >= options_.portRangeBegin) {
@@ -95,7 +106,11 @@ std::string Session::start() {
     auto videoPacketizer = std::make_shared<rtc::H264RtpPacketizer>(rtc::NalUnit::Separator::StartSequence, videoRtp);
     videoPacketizer->addToChain(std::make_shared<rtc::RtcpSrReporter>(videoRtp));
     videoPacketizer->addToChain(std::make_shared<rtc::RtcpNackResponder>());
-    videoPacketizer->addToChain(std::make_shared<rtc::PliHandler>([this]() { keyframeWanted_ = true; }));
+    videoPacketizer->addToChain(std::make_shared<rtc::PliHandler>([weak]() {
+        if (auto self = weak.lock()) {
+            self->keyframeWanted_ = true;
+        }
+    }));
     videoTrack_->setMediaHandler(videoPacketizer);
 
     auto audio = rtc::Description::Audio("audio", rtc::Description::Direction::SendOnly);
@@ -113,18 +128,26 @@ std::string Session::start() {
     init.reliability.unordered = true;
     init.reliability.maxRetransmits = 0;
     input_ = pc_->createDataChannel("input", init);
-    input_->onMessage([this](rtc::binary message) { applyInput(reinterpret_cast<const uint8_t *>(message.data()), message.size()); },
-                      [](rtc::string) {});
+    input_->onMessage(
+        [weak](rtc::binary message) {
+            if (auto self = weak.lock()) {
+                self->applyInput(reinterpret_cast<const uint8_t *>(message.data()), message.size());
+            }
+        },
+        [](rtc::string) {});
 
-    videoTrack_->onOpen([this]() {
-        connected_ = true;
-        keyframeWanted_ = true;
+    videoTrack_->onOpen([weak]() {
+        if (auto self = weak.lock()) {
+            self->connected_ = true;
+            self->keyframeWanted_ = true;
+        }
     });
-    pc_->onStateChange([this](rtc::PeerConnection::State state) {
-        if (state == rtc::PeerConnection::State::Disconnected || state == rtc::PeerConnection::State::Failed ||
-            state == rtc::PeerConnection::State::Closed) {
-            connected_ = false;
-            ended_ = true;
+    pc_->onStateChange([weak](rtc::PeerConnection::State state) {
+        auto self = weak.lock();
+        if (self && (state == rtc::PeerConnection::State::Disconnected || state == rtc::PeerConnection::State::Failed ||
+                     state == rtc::PeerConnection::State::Closed)) {
+            self->connected_ = false;
+            self->ended_ = true;
         }
     });
 
