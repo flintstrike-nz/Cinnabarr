@@ -49,7 +49,7 @@ FROM debian:trixie-slim AS play
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build pkg-config \
       libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libopus-dev libx264-dev \
-      nlohmann-json3-dev libcpp-httplib-dev libssl-dev \
+      nlohmann-json3-dev libcpp-httplib-dev libssl-dev libegl-dev libgl-dev \
  && rm -rf /var/lib/apt/lists/*
 COPY engines/cinnabarr-play /play-src
 RUN cmake -S /play-src -B /play-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCINNABARR_PLAY_TESTS=OFF \
@@ -66,7 +66,7 @@ FROM debian:trixie-slim AS runtime
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg tzdata util-linux passwd zlib1g libstdc++6 libicu76 \
       libqt6core6t64 libqt6network6 libqt6sql6 libqt6xml6 libqt6sql6-sqlite libtorrent-rasterbar2.0t64 libssl3t64 \
-      libcpp-httplib0.18 \
+      libcpp-httplib0.18 libegl1 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 1000 cinnabarr \
  && useradd --uid 1000 --gid cinnabarr --no-create-home --shell /usr/sbin/nologin cinnabarr \

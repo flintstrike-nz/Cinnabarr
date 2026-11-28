@@ -19,7 +19,10 @@ namespace cplay {
 
 namespace {
 
-AVPixelFormat toAv(retro_pixel_format format) {
+AVPixelFormat toAv(retro_pixel_format format, bool rgba) {
+    if (rgba) {
+        return AV_PIX_FMT_RGBA;
+    }
     switch (format) {
     case RETRO_PIXEL_FORMAT_XRGB8888:
         return AV_PIX_FMT_BGR0; // 0x00RRGGBB in little-endian memory is B, G, R, 0
@@ -30,7 +33,7 @@ AVPixelFormat toAv(retro_pixel_format format) {
     }
 }
 
-unsigned bytesPerPixel(retro_pixel_format format) { return format == RETRO_PIXEL_FORMAT_XRGB8888 ? 4 : 2; }
+unsigned bytesPerPixel(retro_pixel_format format, bool rgba) { return rgba || format == RETRO_PIXEL_FORMAT_XRGB8888 ? 4 : 2; }
 
 } // namespace
 
@@ -132,6 +135,7 @@ bool VideoEncoder::encode(const VideoFrame &in, std::vector<EncodedVideo> &out) 
     unsigned h = in.height;
     size_t pitch = in.pitch;
     retro_pixel_format format = in.format;
+    bool rgba = in.rgba;
 
     if (pixels) {
         // Keep a copy: the core may repeat this frame by passing null.
@@ -140,6 +144,7 @@ bool VideoEncoder::encode(const VideoFrame &in, std::vector<EncodedVideo> &out) 
         sourceWidth_ = w;
         sourceHeight_ = h;
         sourceFormat_ = format;
+        sourceRgba_ = rgba;
     } else {
         if (last_.empty()) {
             return false;
@@ -149,8 +154,9 @@ bool VideoEncoder::encode(const VideoFrame &in, std::vector<EncodedVideo> &out) 
         w = sourceWidth_;
         h = sourceHeight_;
         format = static_cast<retro_pixel_format>(sourceFormat_);
+        rgba = sourceRgba_;
     }
-    if (w == 0 || h == 0 || pitch < w * bytesPerPixel(format)) {
+    if (w == 0 || h == 0 || pitch < w * bytesPerPixel(format, rgba)) {
         return false;
     }
 
@@ -160,7 +166,7 @@ bool VideoEncoder::encode(const VideoFrame &in, std::vector<EncodedVideo> &out) 
     if (!context_ || ew != width_ || eh != height_) {
         open(ew, eh);
     }
-    scaler_ = sws_getCachedContext(scaler_, static_cast<int>(w), static_cast<int>(h), toAv(format), static_cast<int>(ew),
+    scaler_ = sws_getCachedContext(scaler_, static_cast<int>(w), static_cast<int>(h), toAv(format, rgba), static_cast<int>(ew),
                                    static_cast<int>(eh), AV_PIX_FMT_YUV420P, SWS_POINT, nullptr, nullptr, nullptr);
     if (!scaler_) {
         return false;

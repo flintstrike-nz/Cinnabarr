@@ -16,6 +16,8 @@ option(CINNABARR_PLAY_TESTS "Build the test core and the tests" ON)
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavutil libswscale libswresample)
+# GPU cores render through a headless EGL context (NVIDIA's driver, or Mesa without a GPU).
+pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl)
 find_package(Threads REQUIRED)
 find_package(nlohmann_json 3 REQUIRED)
 # cpp-httplib: Debian/Ubuntu ship it as a compiled library (pkg-config cpp-httplib); elsewhere it is header-only.
@@ -40,6 +42,7 @@ add_executable(cinnabarr-play
     src/api.cpp
     src/core.cpp
     src/encoder.cpp
+    src/glcontext.cpp
     src/session.cpp)
 
 target_include_directories(cinnabarr-play PRIVATE third_party/libretro ${HTTPLIB_INCLUDE_DIR})
@@ -48,6 +51,7 @@ target_compile_options(cinnabarr-play PRIVATE -Wall -Wextra)
 target_link_libraries(cinnabarr-play PRIVATE
     LibDataChannel::LibDataChannelStatic
     PkgConfig::FFMPEG
+    PkgConfig::EGL
     nlohmann_json::nlohmann_json
     Threads::Threads
     ${CMAKE_DL_LIBS})
@@ -61,6 +65,11 @@ if(CINNABARR_PLAY_TESTS)
     target_include_directories(cinnabarr_test_libretro PRIVATE third_party/libretro)
     set_target_properties(cinnabarr_test_libretro PROPERTIES PREFIX "")
     target_link_libraries(cinnabarr_test_libretro PRIVATE m)
+
+    # The same, drawn with the GPU (RETRO_ENVIRONMENT_SET_HW_RENDER, OpenGL 3.3 core).
+    add_library(cinnabarr_test_gl_libretro SHARED test/testcore_gl.c)
+    target_include_directories(cinnabarr_test_gl_libretro PRIVATE third_party/libretro)
+    set_target_properties(cinnabarr_test_gl_libretro PROPERTIES PREFIX "")
 endif()
 
 install(TARGETS cinnabarr-play RUNTIME DESTINATION bin)

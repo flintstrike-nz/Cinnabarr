@@ -84,6 +84,7 @@ private:
     std::atomic<bool> connected_{false};
     std::atomic<bool> ended_{false};
     std::atomic<bool> keyframeWanted_{true};
+    std::atomic<bool> loopFinished_{false};
 
     std::mutex tasksMutex_;
     std::vector<std::function<void()>> tasks_;

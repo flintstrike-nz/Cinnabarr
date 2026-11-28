@@ -65,6 +65,8 @@ struct CoreCallbacks {
         return frames;
     }
     static void inputPoll() {}
+    static uintptr_t hwFramebuffer() { return g_active && g_active->gl_ ? g_active->gl_->framebuffer() : 0; }
+    static retro_proc_address_t hwProc(const char *name) { return GlContext::proc(name); }
     static int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) {
         return g_active ? g_active->input(port, device, index, id) : 0;
     }
@@ -73,6 +75,12 @@ struct CoreCallbacks {
 Core::Core(Paths paths) : paths_(std::move(paths)) {}
 
 Core::~Core() {
+    if (gl_) {
+        gl_->makeCurrent();
+        if (gameLoaded_ && hw_.context_destroy) {
+            hw_.context_destroy();
+        }
+    }
     if (gameLoaded_) {
         writeSaveRam();
         retro_unload_game_();
@@ -83,8 +91,17 @@ Core::~Core() {
         }
         dlclose(handle_);
     }
+    gl_.reset();
     if (g_active == this) {
         g_active = nullptr;
+    }
+}
+
+bool Core::attachThread() { return !gl_ || gl_->makeCurrent(); }
+
+void Core::releaseThread() {
+    if (gl_) {
+        gl_->release();
     }
 }
 
@@ -149,6 +166,20 @@ void Core::load(VideoSink video, AudioSink audio) {
     }
 
     retro_get_system_av_info_(&avInfo_);
+
+    if (gl_) {
+        // The core draws into our frame buffer, sized for its largest picture.
+        unsigned width = avInfo_.geometry.max_width ? avInfo_.geometry.max_width : avInfo_.geometry.base_width;
+        unsigned height = avInfo_.geometry.max_height ? avInfo_.geometry.max_height : avInfo_.geometry.base_height;
+        std::string error;
+        if (!gl_->createFramebuffer(width ? width : 640, height ? height : 480, error)) {
+            throw std::runtime_error("GPU: " + error);
+        }
+        if (hw_.context_reset) {
+            hw_.context_reset();
+        }
+    }
+
     readSaveRam();
 }
 
@@ -244,9 +275,26 @@ bool Core::environment(unsigned cmd, void *data) {
     case RETRO_ENVIRONMENT_SET_MEMORY_MAPS:
     case RETRO_ENVIRONMENT_SET_SUBSYSTEM_INFO:
         return true;
-    case RETRO_ENVIRONMENT_SET_HW_RENDER:
-        // GPU-rendered cores (N64, PlayStation 2, GameCube, Wii) come with step G7c.
-        return false;
+    case RETRO_ENVIRONMENT_SET_HW_RENDER: {
+        // GPU-rendered cores (N64, PlayStation 2, GameCube, Wii): an EGL context with no display.
+        auto *cb = static_cast<retro_hw_render_callback *>(data);
+        auto gl = std::make_unique<GlContext>();
+        std::string error;
+        if (!gl->create(cb->context_type, cb->version_major, cb->version_minor, cb->depth, cb->stencil, error)) {
+            std::fprintf(stderr, "gpu: %s (the core may fall back to software)\n", error.c_str());
+            return false;
+        }
+        cb->get_current_framebuffer = &CoreCallbacks::hwFramebuffer;
+        cb->get_proc_address = &CoreCallbacks::hwProc;
+        hw_ = *cb;
+        gl_ = std::move(gl);
+        return true;
+    }
+    case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+        *static_cast<unsigned *>(data) = RETRO_HW_CONTEXT_OPENGL_CORE;
+        return true;
+    case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
+        return true;
     default:
         // Variables and core options: the core's defaults are used.
         return false;
@@ -254,10 +302,18 @@ bool Core::environment(unsigned cmd, void *data) {
 }
 
 void Core::video(const void *data, unsigned width, unsigned height, size_t pitch) {
-    if (!videoSink_ || data == RETRO_HW_FRAME_BUFFER_VALID) {
+    if (!videoSink_) {
         return;
     }
-    VideoFrame frame{data, width, height, pitch, format_};
+    if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+        if (!gl_ || !gl_->read(width, height, hw_.bottom_left_origin, readback_)) {
+            return;
+        }
+        VideoFrame frame{readback_.data(), width, height, static_cast<size_t>(width) * 4, RETRO_PIXEL_FORMAT_XRGB8888, true};
+        videoSink_(frame);
+        return;
+    }
+    VideoFrame frame{data, width, height, pitch, format_, false};
     videoSink_(frame);
 }
 
