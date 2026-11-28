@@ -76,6 +76,11 @@ function GamesIndex() {
           onPress={handleScanPress}
         />
         <PageToolbarButton
+          label={translate('GameSearch')}
+          iconName={icons.SEARCH}
+          to="/games/search"
+        />
+        <PageToolbarButton
           label={translate('GameCores')}
           iconName={icons.SETTINGS}
           to="/games/cores"

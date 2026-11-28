@@ -1,0 +1,71 @@
+.intro {
+  max-width: 900px;
+  color: var(--inkSoft);
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 16px 0 20px;
+}
+
+.query {
+  flex: 1 1 280px;
+  max-width: 480px;
+  padding: 6px 12px;
+  border: 1px solid var(--inputBorderColor);
+  border-radius: 4px;
+  background-color: var(--inputBackgroundColor);
+  color: var(--textColor);
+}
+
+.select {
+  padding: 6px 8px;
+  border: 1px solid var(--inputBorderColor);
+  border-radius: 4px;
+  background-color: var(--inputBackgroundColor);
+  color: var(--textColor);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--borderColor);
+  vertical-align: top;
+  text-align: left;
+}
+
+.table th {
+  color: var(--inkSoft);
+  font-weight: 600;
+}
+
+.title {
+  word-break: break-word;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.grabbed {
+  color: var(--successColor);
+  font-weight: 600;
+}
+
+.warning {
+  margin-bottom: 16px;
+  color: var(--warningColor);
+}
+
+.error {
+  margin-top: 6px;
+  color: var(--dangerColor);
+}

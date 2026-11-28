@@ -329,6 +329,11 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
             throw new NotSupportedException("Engine controls require qBittorrent API v2");
         }
 
+        public void AddGameTorrent(string magnetLink, string fileName, byte[] fileContent, string savePath, QBittorrentSettings settings)
+        {
+            throw new NotSupportedException("Engine controls require qBittorrent API v2");
+        }
+
         public QBittorrentTransferInfo GetTransferInfo(QBittorrentSettings settings)
         {
             throw new NotSupportedException("Engine controls require qBittorrent API v2");

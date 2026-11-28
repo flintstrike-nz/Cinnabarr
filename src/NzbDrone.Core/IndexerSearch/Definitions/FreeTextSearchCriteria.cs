@@ -7,6 +7,9 @@ namespace NzbDrone.Core.IndexerSearch.Definitions
     {
         public string Query { get; set; }
 
+        // Newznab/Torznab categories to search in (games search uses the console ones); empty searches every category.
+        public List<int> Categories { get; set; } = new List<int>();
+
         public FreeTextSearchCriteria()
         {
             SceneTitles = new List<string>();

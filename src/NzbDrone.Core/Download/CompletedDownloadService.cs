@@ -107,7 +107,7 @@ namespace NzbDrone.Core.Download
 
             if (trackedDownload.IsUnlinked)
             {
-                trackedDownload.Warn(TrackedDownload.UnlinkedMessage);
+                trackedDownload.Warn(trackedDownload.DownloadItem?.IsGame == true ? TrackedDownload.GameMessage : TrackedDownload.UnlinkedMessage);
                 return;
             }
 

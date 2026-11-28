@@ -24,6 +24,9 @@ namespace NzbDrone.Core.Download
         public bool CanMoveFiles { get; set; }
         public bool CanBeRemoved { get; set; }
 
+        // A game grabbed on the games search page (built-in engine only): the Games library takes it, not an import.
+        public bool IsGame { get; set; }
+
         public DownloadClientItem Clone()
         {
             return MemberwiseClone() as DownloadClientItem;

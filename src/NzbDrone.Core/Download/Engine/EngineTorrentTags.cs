@@ -19,6 +19,10 @@ namespace NzbDrone.Core.Download.Engine
         // so preparation only applies the file whitelist; it stays Unlinked until Manual Import links its files.
         public const string Manual = "cinnabarr-manual";
 
+        // Added, with Held, to a game grabbed on the games search page (docs/cinnabarr/GAMES.md section 2). It downloads
+        // into a Games root folder; preparation keeps only its game files, and the Games library scans it once finished.
+        public const string Game = "cinnabarr-game";
+
         public static bool HasTag(string tags, string tag)
         {
             return Array.IndexOf((tags ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), tag) >= 0;

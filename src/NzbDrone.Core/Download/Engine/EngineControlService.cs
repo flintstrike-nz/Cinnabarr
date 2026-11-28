@@ -99,6 +99,10 @@ namespace NzbDrone.Core.Download.Engine
         // prepared, renamed or linked, and shows in Downloads as unlinked. Returns its id.
         string AdoptTorrentFile(string fileName, byte[] fileContent, string savePath, bool stopped);
 
+        // Adds a game from games search, saved under savePath. It is held until preparation has kept only its game files.
+        // Give a magnet link or a .torrent file. Returns its id.
+        string AddGame(string magnetLink, string fileName, byte[] fileContent, string savePath);
+
         // The ids (upper-case info-hashes) of the torrents the engine has.
         HashSet<string> GetTorrentIds();
     }
@@ -180,6 +184,24 @@ namespace NzbDrone.Core.Download.Engine
         public HashSet<string> GetTorrentIds()
         {
             return Run((proxy, settings) => proxy.GetTorrents(settings).Select(t => t.Hash.ToUpperInvariant()).ToHashSet());
+        }
+
+        public string AddGame(string magnetLink, string fileName, byte[] fileContent, string savePath)
+        {
+            string hash;
+
+            try
+            {
+                hash = fileContent != null
+                    ? _torrentFileInfoReader.GetHashFromTorrentFile(fileContent)
+                    : MagnetLink.Parse(magnetLink?.Trim() ?? string.Empty).InfoHashes.V1OrV2.ToHex();
+            }
+            catch (Exception ex)
+            {
+                throw new EngineControlException("the release isn't a valid torrent or magnet link", ex);
+            }
+
+            return Add(hash, (proxy, settings) => proxy.AddGameTorrent(magnetLink?.Trim(), fileName, fileContent, savePath, settings));
         }
 
         private string Add(string hash, Action<IQBittorrentProxy, QBittorrentSettings> add)

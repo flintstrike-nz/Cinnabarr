@@ -218,6 +218,46 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
             }
         }
 
+        public void AddGameTorrent(string magnetLink, string fileName, byte[] fileContent, string savePath, QBittorrentSettings settings)
+        {
+            var request = BuildRequest(settings).Resource("/api/v2/torrents/add").Post();
+
+            if (fileContent != null)
+            {
+                request.AddFormUpload("torrents", fileName, fileContent);
+            }
+            else
+            {
+                request.AddFormParameter("urls", magnetLink);
+            }
+
+            // The client's category, if it has one, so the game is listed with its other torrents (and prepared). With
+            // automatic management off, the save path wins over the category's folder. Held like any grab until
+            // preparation has chosen the game files: a magnet fetches its metadata, then stops.
+            if (settings.TvCategory.IsNotNullOrWhiteSpace())
+            {
+                request.AddFormParameter("category", settings.TvCategory);
+            }
+
+            request.AddFormParameter("savepath", savePath)
+                   .AddFormParameter("autoTMM", "false")
+                   .AddFormParameter("tags", $"{EngineTorrentTags.Held},{EngineTorrentTags.Game}");
+
+            if (fileContent != null)
+            {
+                request.AddFormParameter("stopped", true);
+            }
+            else
+            {
+                request.AddFormParameter("stopCondition", "MetadataReceived");
+            }
+
+            if (ProcessRequest(request, settings) == "Fails.")
+            {
+                throw new DownloadClientException("Download client failed to add the game torrent");
+            }
+        }
+
         public void AddManualTorrentFromFile(string fileName, byte[] fileContent, QBittorrentSettings settings)
         {
             var request = BuildRequest(settings).Resource("/api/v2/torrents/add")

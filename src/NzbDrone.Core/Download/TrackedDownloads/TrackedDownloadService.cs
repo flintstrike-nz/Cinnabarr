@@ -608,8 +608,17 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             trackedDownload.IsUnlinked = true;
             trackedDownload.HasIncompleteLink = false;
             trackedDownload.RemoteEpisode = null;
-            trackedDownload.Warn(TrackedDownload.UnlinkedMessage);
             BlockPendingImport(trackedDownload);
+
+            // A game is never imported: the Games library scans it where it downloaded.
+            if (trackedDownload.DownloadItem?.IsGame == true)
+            {
+                trackedDownload.Warn(TrackedDownload.GameMessage);
+            }
+            else
+            {
+                trackedDownload.Warn(TrackedDownload.UnlinkedMessage);
+            }
         }
 
         private void UpdateCachedItem(TrackedDownload trackedDownload)

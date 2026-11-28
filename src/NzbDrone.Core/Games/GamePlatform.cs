@@ -41,12 +41,25 @@ namespace NzbDrone.Core.Games
 
         // Its streaming core draws with the GPU (OpenGL), so streaming it needs a GPU on the server.
         public bool NeedsGpu { get; set; }
+
+        // The folder a grabbed game downloads into, under a Games root folder. Normalised, it is one of FolderNames, so
+        // the scanner knows the platform from it.
+        public string FolderName { get; set; }
+
+        // The Newznab/Torznab categories games search uses for it.
+        public int[] SearchCategories { get; set; }
     }
 
     public static class GamePlatforms
     {
         // A disc image bigger than this is taken to be a PlayStation 2 game when nothing else says which (a CD is at most about 700 MB).
         private const long Ps2MinimumBytes = 900L * 1024 * 1024;
+
+        // Newznab/Torznab console categories.
+        private const int CategoryConsole = 1000;
+        private const int CategoryWii = 1030;
+        private const int CategoryOther = 1090;
+        private const int CategoryWiiU = 1130;
 
         public static readonly IReadOnlyList<GamePlatform> All = new List<GamePlatform>
         {
@@ -58,7 +71,9 @@ namespace NzbDrone.Core.Games
                 FolderNames = new[] { "nes", "famicom", "nintendoentertainmentsystem", "fds", "famicomdisksystem" },
                 Core = "nes",
                 Play = GamePlayMode.Browser,
-                LibretroCore = "fceumm"
+                LibretroCore = "fceumm",
+                FolderName = "NES",
+                SearchCategories = new[] { CategoryConsole, CategoryOther }
             },
             new GamePlatform
             {
@@ -68,7 +83,9 @@ namespace NzbDrone.Core.Games
                 FolderNames = new[] { "snes", "supernintendo", "supernes", "superfamicom", "sfc", "snesmsu1" },
                 Core = "snes",
                 Play = GamePlayMode.Browser,
-                LibretroCore = "snes9x"
+                LibretroCore = "snes9x",
+                FolderName = "SNES",
+                SearchCategories = new[] { CategoryConsole, CategoryOther }
             },
             new GamePlatform
             {
@@ -78,7 +95,9 @@ namespace NzbDrone.Core.Games
                 FolderNames = new[] { "sms", "mastersystem", "segamastersystem", "master" },
                 Core = "segaMS",
                 Play = GamePlayMode.Browser,
-                LibretroCore = "genesis_plus_gx"
+                LibretroCore = "genesis_plus_gx",
+                FolderName = "Master System",
+                SearchCategories = new[] { CategoryConsole, CategoryOther }
             },
             new GamePlatform
             {
@@ -88,7 +107,9 @@ namespace NzbDrone.Core.Games
                 FolderNames = new[] { "md", "megadrive", "segamegadrive", "genesis", "segagenesis", "megadrivegenesis" },
                 Core = "segaMD",
                 Play = GamePlayMode.Browser,
-                LibretroCore = "genesis_plus_gx"
+                LibretroCore = "genesis_plus_gx",
+                FolderName = "Mega Drive",
+                SearchCategories = new[] { CategoryConsole, CategoryOther }
             },
             new GamePlatform
             {
@@ -99,7 +120,9 @@ namespace NzbDrone.Core.Games
                 Core = "n64",
                 Play = GamePlayMode.Auto,
                 LibretroCore = "mupen64plus_next",
-                NeedsGpu = true
+                NeedsGpu = true,
+                FolderName = "N64",
+                SearchCategories = new[] { CategoryConsole, CategoryOther }
             },
             new GamePlatform
             {
@@ -110,7 +133,9 @@ namespace NzbDrone.Core.Games
                 Core = "psx",
                 Play = GamePlayMode.Auto,
                 LibretroCore = "swanstation",
-                NeedsBios = true
+                NeedsBios = true,
+                FolderName = "PlayStation",
+                SearchCategories = new[] { CategoryConsole, CategoryOther }
             },
             new GamePlatform
             {
@@ -121,7 +146,9 @@ namespace NzbDrone.Core.Games
                 Play = GamePlayMode.Stream,
                 LibretroCore = "pcsx2",
                 NeedsGpu = true,
-                NeedsBios = true
+                NeedsBios = true,
+                FolderName = "PlayStation 2",
+                SearchCategories = new[] { CategoryConsole, CategoryOther }
             },
             new GamePlatform
             {
@@ -131,7 +158,9 @@ namespace NzbDrone.Core.Games
                 FolderNames = new[] { "gc", "gcn", "ngc", "gamecube", "nintendogamecube" },
                 Play = GamePlayMode.Stream,
                 LibretroCore = "dolphin",
-                NeedsGpu = true
+                NeedsGpu = true,
+                FolderName = "GameCube",
+                SearchCategories = new[] { CategoryConsole, CategoryOther }
             },
             new GamePlatform
             {
@@ -141,7 +170,9 @@ namespace NzbDrone.Core.Games
                 FolderNames = new[] { "wii", "nintendowii" },
                 Play = GamePlayMode.Stream,
                 LibretroCore = "dolphin",
-                NeedsGpu = true
+                NeedsGpu = true,
+                FolderName = "Wii",
+                SearchCategories = new[] { CategoryWii, CategoryConsole }
             },
             new GamePlatform
             {
@@ -151,7 +182,9 @@ namespace NzbDrone.Core.Games
                 Extensions = new[] { ".wua", ".wud", ".wux" },
                 FolderNames = new[] { "wiiu", "nintendowiiu" },
                 Play = GamePlayMode.Stream,
-                NeedsBios = true
+                NeedsBios = true,
+                FolderName = "Wii U",
+                SearchCategories = new[] { CategoryWiiU, CategoryConsole }
             }
         };
 

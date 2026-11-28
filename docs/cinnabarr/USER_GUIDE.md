@@ -91,6 +91,6 @@ A move updates the library path and tells Jellyfin / Emby (if connected in Setti
 5. **PlayStation** games need a PlayStation BIOS, which Cinnabarr does not include. Put your own at `config/bios/psx.bin` (a disc `.cue` is sent to the player together with its `.bin` tracks).
 6. **PlayStation 2, GameCube, Wii and Wii U** games are listed and get cover art, but cannot be played in a browser: they are too heavy for one. Streaming them from the server is planned (docs/cinnabarr/JELLYFIN.md).
 
-Cinnabarr does not find, download or link to ROMs. It only manages files you already have.
+7. **Search games:** on the Games page, *Search games* searches your indexers for one platform's games. *Grab* downloads the release with the built-in engine into that platform's folder in your Games root folder; only its game files are downloaded, and the game appears in the library once it has finished. In Downloads it is labelled as a game. Only download games you have the right to: what you download is your responsibility.
 
 **On the TV:** open `http://<your-pc>:8989/tv` in the TV's web browser for a controller-driven launcher. See [TV.md](TV.md).
