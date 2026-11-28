@@ -1,6 +1,6 @@
 # Cinnabarr in Jellyfin on LG webOS, and streamed games (design)
 
-Status: **scheduled. Done: J0 (this document and the TV checklist), J1 (the request and status API, section 8), J2 (the plugin skeleton with the TV check page, `clients/jellyfin-plugin/`), J3 (the plugin's endpoints, listed in its README) J4 (the Cinnabarr screens inside the Jellyfin app: Library, Discover, Search and requesting) J5 (Downloads and interactive search for managers), G6 (the new platforms in Cinnabarr), J6 (playing games in the Jellyfin app, browser tier) and the G7a prototype (`engines/cinnabarr-play`; its delay test on the real TV is still to do).** This turns [Addendum A](ROADMAP.md#addendum-a--jellyfin--webos-integration-future-not-part-of-the-current-plan) into a plan and extends the games work in [GAMES.md](GAMES.md) with server-side emulation for the consoles a TV cannot emulate itself.
+Status: **scheduled. Done: J0 (this document and the TV checklist), J1 (the request and status API, section 8), J2 (the plugin skeleton with the TV check page, `clients/jellyfin-plugin/`), J3 (the plugin's endpoints, listed in its README) J4 (the Cinnabarr screens inside the Jellyfin app: Library, Discover, Search and requesting) J5 (Downloads and interactive search for managers), G6 (the new platforms in Cinnabarr), J6 (playing games in the Jellyfin app, browser tier) the G7a prototype (`engines/cinnabarr-play`; its delay test on the real TV is still to do) and G7b (Cinnabarr runs the streamer, downloads cores and offers the stream API, section 9).** This turns [Addendum A](ROADMAP.md#addendum-a--jellyfin--webos-integration-future-not-part-of-the-current-plan) into a plan and extends the games work in [GAMES.md](GAMES.md) with server-side emulation for the consoles a TV cannot emulate itself.
 
 ## 1. Goal
 
@@ -132,3 +132,36 @@ All under `/api/v5`, with the `X-Api-Key` header. Only the Jellyfin plugin (and 
 | `GET movie/lookup?term=`, `GET series/lookup?term=` | Search by name (already existed). |
 
 There is no discover list for series: the series metadata source (SkyHook) has no trending or popular lists. The TV shows series search, and movie discover lists, until a source is chosen.
+
+## 9. Streaming from Cinnabarr (G7b)
+
+Cinnabarr runs `cinnabarr-play` itself, the way it runs the torrent engine:
+- **Finding it:** it looks at `CINNABARR_PLAY_PATH`, or for `cinnabarr-play` next to Cinnabarr.
+- **When it runs:** it is started on a free loopback port the first time a game is streamed, and started again if it has stopped since.
+- **Shutdown:** when Cinnabarr stops, the running game is ended first (which writes its battery save), then the streamer is stopped.
+- **Files**, in `<AppData>/play`, which is private to the owner:
+  - `api.key` and `play.pid`;
+  - `cores/`, the libretro cores;
+  - `system/`, BIOS files under the names each core expects;
+  - `saves/<game id>/`, battery saves;
+  - `states/<game id>.state`, the stream save state. This is the core's own format and is kept apart from the browser player's state.
+
+Settings are environment variables, which suits Docker:
+- `CINNABARR_PLAY_ENCODER`: `auto` (the default), `nvenc` or `x264`.
+- `CINNABARR_PLAY_UDP_PORTS`: for example `50000-50100`, the UDP ports WebRTC may use.
+
+Cores are downloaded from the libretro buildbot only when the owner asks for one. Only the cores the platform catalog names can be downloaded. A health notice appears when the library has stream-only games and the streamer is missing.
+
+All of the following are under `/api/v5` with `X-Api-Key`.
+
+| Call | What it does |
+| --- | --- |
+| `GET game/{id}/stream` | `{ canStream, reason, core, coreInstalled, hasState }` |
+| `POST game/{id}/stream` | Starts it, stopping any other stream and saving that one's state. Returns `{ sessionId, sdp }`, the WebRTC offer, and restores this game's saved state. |
+| `POST game/stream/{sessionId}/answer` `{ sdp }` | The browser's answer |
+| `GET game/stream/{sessionId}` | The streamer's stats |
+| `DELETE game/stream/{sessionId}?save=true` | Saves the state (unless `save=false`) and stops |
+| `GET game/cores` | The cores the platforms use, and which are downloaded |
+| `POST game/cores/{name}/download` | Downloads a core, at the owner's request |
+
+Software-rendered cores stream now: NES, SNES, Master System, Mega Drive, and PlayStation with swanstation's software renderer. N64, PS2, GameCube and Wii need the GPU path (G7c).

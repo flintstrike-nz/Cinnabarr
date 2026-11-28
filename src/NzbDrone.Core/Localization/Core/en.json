@@ -826,6 +826,7 @@
   "EngineNetworkScheduler": "Use the alternative limits on a schedule",
   "EngineNetworkUploadLimit": "Upload limit (KiB/s)",
   "EngineNetworkUpnp": "Open the port with UPnP / NAT-PMP",
+  "PlayEngineNotFoundHealthCheckMessage": "Some games ({platforms}) can only be streamed from the server, and the game streamer (cinnabarr-play) was not found. Place it next to {appName} or set CINNABARR_PLAY_PATH to play them.",
   "EngineNotFoundHealthCheckMessage": "The built-in download engine (cinnabarr-engine) was not found. Place it next to {appName} or set CINNABARR_ENGINE_PATH. Downloads are unavailable until then.",
   "EngineNotRunningHealthCheckMessage": "The built-in download engine is not running. {appName} is restarting it; check the logs if this persists.",
   "EngineOrphans": "Leftover Partial Files",
