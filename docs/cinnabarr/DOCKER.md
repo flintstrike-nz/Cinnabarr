@@ -50,7 +50,7 @@ If you start the container with `--user`, PUID and PGID are ignored and that use
 The image includes `cinnabarr-play`, the game streamer ([JELLYFIN.md](JELLYFIN.md) sections 3 and 9). Cinnabarr starts it the first time a game is streamed. It plays the game on the server and sends it to the TV as video.
 
 - **GPU (recommended):** install the NVIDIA Container Toolkit on the host. `docker-compose.yml` already asks for the GPU (`deploy.resources`) and sets `NVIDIA_DRIVER_CAPABILITIES` to include `video`, which video encoding needs. The streamer then uses NVENC. Check it with `docker exec cinnabarr nvidia-smi`.
-- **No GPU:** remove the `deploy:` block. Streams then use the CPU (x264), which is fine for 8- and 16-bit consoles. GameCube, Wii and PS2 need a GPU in any case (step G7c).
+- **No GPU:** remove the `deploy:` block. Streams then use the CPU (x264), which is fine for 8- and 16-bit consoles. N64, GameCube, Wii and PS2 draw with the GPU (OpenGL through EGL), so they need it: the `graphics` capability in `NVIDIA_DRIVER_CAPABILITIES` provides the driver's EGL inside the container.
 - **Settings**, as environment variables:
   - `CINNABARR_PLAY_ENCODER`: `auto` (the default), `nvenc` or `x264`.
   - `CINNABARR_PLAY_UDP_PORTS`: the WebRTC ports. The default is `50000-50100`, and it must match the published range.

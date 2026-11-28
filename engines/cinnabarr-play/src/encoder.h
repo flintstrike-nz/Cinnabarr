@@ -53,6 +53,7 @@ private:
     unsigned width_ = 0;
     unsigned height_ = 0;
     int sourceFormat_ = -1;
+    bool sourceRgba_ = false;
     unsigned sourceWidth_ = 0;
     unsigned sourceHeight_ = 0;
     int64_t index_ = 0;

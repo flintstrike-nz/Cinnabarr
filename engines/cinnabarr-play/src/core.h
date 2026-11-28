@@ -4,10 +4,12 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
+#include "glcontext.h"
 #include "libretro.h"
 
 namespace cplay {
@@ -26,6 +28,7 @@ struct VideoFrame {
     unsigned height = 0;
     size_t pitch = 0;
     retro_pixel_format format = RETRO_PIXEL_FORMAT_0RGB1555;
+    bool rgba = false; // read back from the GPU: R, G, B, A bytes (format is then ignored)
 };
 
 class Core {
@@ -64,6 +67,13 @@ public:
     // Battery saves (cartridge SRAM), written next to the game in the save folder.
     void writeSaveRam();
 
+    // GPU cores: the GL context belongs to one thread at a time. The loading thread hands it over with
+    // releaseThread(), the game thread takes it with attachThread() before running frames.
+    bool attachThread();
+    void releaseThread();
+    bool usesGpu() const { return gl_ != nullptr; }
+    std::string gpu() const { return gl_ ? gl_->description() : std::string(); }
+
 private:
     friend struct CoreCallbacks;
 
@@ -85,6 +95,11 @@ private:
     VideoSink videoSink_;
     AudioSink audioSink_;
     int16_t monoToStereo_[2]{};
+
+    // GPU rendering (RETRO_ENVIRONMENT_SET_HW_RENDER).
+    retro_hw_render_callback hw_{};
+    std::unique_ptr<GlContext> gl_;
+    std::vector<uint8_t> readback_;
 
     // The core's functions.
     void (*retro_init_)() = nullptr;

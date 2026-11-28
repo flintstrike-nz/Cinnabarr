@@ -2,7 +2,7 @@
 
 Cinnabarr's game streamer. It runs a **libretro core** (the emulators RetroArch uses) on the server, encodes the picture with the GPU (NVIDIA NVENC, or x264 on the CPU) and sound with Opus, and sends both to a browser over **WebRTC**. Controller input comes back on a WebRTC data channel. This is for the consoles a TV can't emulate itself: PlayStation 2, GameCube, Wii, and Nintendo 64 / PlayStation on slow TVs. The plan is [docs/cinnabarr/JELLYFIN.md](../../docs/cinnabarr/JELLYFIN.md), section 3 and steps G7–G8.
 
-**Status: G7a, the prototype.** It plays software-rendered cores (SNES, NES, Mega Drive and so on, and the test core). GPU-rendered cores (N64, PS2, GameCube, Wii) need G7c. Cinnabarr starts it on demand (G7b; see JELLYFIN.md section 9). The Jellyfin screens don't use it yet (G7d).
+**Status: G7c.** It plays software-rendered cores (NES, SNES, Master System, Mega Drive, PlayStation with a software renderer) and GPU-rendered cores (N64, PlayStation 2, GameCube, Wii). GPU cores draw through a headless EGL OpenGL context: on a server with an NVIDIA GPU that's the GPU, and elsewhere Mesa's CPU renderer works for testing. Cinnabarr starts it on demand (G7b; see JELLYFIN.md section 9). The Jellyfin screens don't use it yet (G7d).
 
 ## Why not RetroArch itself
 
@@ -10,10 +10,10 @@ RetroArch is a desktop frontend: it wants a screen, and its built-in streaming g
 
 ## Build
 
-Needs CMake 3.21+, a C++20 compiler, and FFmpeg's development libraries with x264 and Opus. NVENC also needs an NVIDIA GPU and driver at run time. You also need nlohmann-json and cpp-httplib. On Ubuntu 24.04:
+Needs CMake 3.21+, a C++20 compiler, FFmpeg's development libraries with x264 and Opus, and EGL. NVENC also needs an NVIDIA GPU and driver at run time. You also need nlohmann-json and cpp-httplib. On Ubuntu 24.04:
 
 ```bash
-sudo apt-get install cmake ninja-build g++ pkg-config libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libopus-dev libx264-dev nlohmann-json3-dev libcpp-httplib-dev libssl-dev
+sudo apt-get install cmake ninja-build g++ pkg-config libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libopus-dev libx264-dev nlohmann-json3-dev libcpp-httplib-dev libssl-dev libegl-dev libgl-dev
 ```
 
 ```bash
@@ -27,6 +27,17 @@ cmake --build build/cinnabarr-play
 libdatachannel (WebRTC) is fetched and built from its v0.24.8 release by CMake. Without network access, point `-DFETCHCONTENT_SOURCE_DIR_LIBDATACHANNEL=` at a checkout of that tag that includes its submodules.
 
 The build also makes `cinnabarr_test_libretro.so`, a tiny core for tests. It shows a dark blue screen with a moving bar, turns the screen white while any button is held, and plays a 440 Hz tone.
+
+### GPU cores
+
+When a core asks for OpenGL (`RETRO_ENVIRONMENT_SET_HW_RENDER`):
+- **Context:** the streamer creates a context with no display. It prefers an EGL *device*, which is how NVIDIA runs headless, then Mesa's surfaceless platform, then the default display. It supports OpenGL compatibility and core profiles and OpenGL ES 2/3; Vulkan isn't supported, and most cores fall back to OpenGL.
+- **Each frame:** the core draws into a frame buffer, which is read back and encoded.
+- **Logging:** the renderer in use is logged (`gpu: …`) and shown in the session stats.
+- **Docker:** the container needs the NVIDIA Container Toolkit with the `graphics` capability (DOCKER.md).
+- **Test core:** `cinnabarr_test_gl_libretro.so` is the GPU version of the test core, for the delay test.
+
+A core that gets stuck inside a frame (a bad dump can do that) can't be stopped from inside the process. When that happens, stopping the game makes the streamer exit after 5 seconds, and Cinnabarr starts it again on the next request.
 
 ## Run
 

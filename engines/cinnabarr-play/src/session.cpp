@@ -1,6 +1,7 @@
 #include "session.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <future>
 #include <stdexcept>
@@ -27,6 +28,17 @@ Session::Session(std::string id, SessionOptions options) : id_(std::move(id)), o
 Session::~Session() {
     running_ = false;
     if (thread_.joinable()) {
+        // A core stuck inside a frame (a bad dump can do that) never returns, and nothing in this process can
+        // unstick it. Rather than hang the API, exit: Cinnabarr starts the streamer again on the next request.
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!loopFinished_ && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        if (!loopFinished_) {
+            std::fprintf(stderr, "session %s: the core is stuck and does not stop; exiting so the streamer restarts\n", id_.c_str());
+            std::fflush(stderr);
+            std::_Exit(3);
+        }
         thread_.join();
     }
     if (pc_) {
@@ -78,6 +90,9 @@ std::string Session::start() {
                 audioTrack_->sendFrame(reinterpret_cast<const rtc::byte *>(data.data()), data.size(), rtc::FrameInfo(at));
             });
         });
+
+    // A GPU core's context was made on this thread; the game thread takes it over.
+    core_->releaseThread();
 
     if (!options_.state.empty() && !core_->loadState(options_.state)) {
         std::fprintf(stderr, "session %s: the save state did not load; starting fresh\n", id_.c_str());
@@ -194,6 +209,12 @@ bool Session::applyInput(const uint8_t *data, size_t size) {
 
 void Session::loop() {
     using clock = std::chrono::steady_clock;
+    if (!core_->attachThread()) {
+        std::fprintf(stderr, "session %s: could not take over the GPU context\n", id_.c_str());
+        ended_ = true;
+        loopFinished_ = true;
+        return;
+    }
     auto frameTime = std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(1.0 / core_->fps()));
     auto next = clock::now();
 
@@ -230,11 +251,15 @@ void Session::loop() {
     }
 
     // Leftover requests get an answer rather than waiting forever.
-    std::lock_guard<std::mutex> lock(tasksMutex_);
-    for (auto &task : tasks_) {
-        task();
+    {
+        std::lock_guard<std::mutex> lock(tasksMutex_);
+        for (auto &task : tasks_) {
+            task();
+        }
+        tasks_.clear();
     }
-    tasks_.clear();
+    core_->releaseThread();
+    loopFinished_ = true;
 }
 
 std::vector<uint8_t> Session::runOnGameThread(std::function<std::vector<uint8_t>()> work) {
@@ -269,6 +294,7 @@ nlohmann::json Session::stats() {
     return {
         {"id", id_},
         {"core", core_ ? core_->name() : ""},
+        {"gpu", core_ ? core_->gpu() : ""},
         {"connected", connected_.load()},
         {"ended", ended_.load()},
         {"encoder", video_ ? video_->name() : ""},
