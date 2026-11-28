@@ -15,6 +15,13 @@ namespace NzbDrone.Core.Games.Streaming
         public string Name { get; set; }
         public List<string> Platforms { get; set; }
         public bool Installed { get; set; }
+
+        // The core file's size and when it was downloaded, when it is installed.
+        public long? Size { get; set; }
+        public DateTime? Downloaded { get; set; }
+
+        // It draws with the GPU (N64, PS2, GameCube, Wii): streaming needs a GPU on the server.
+        public bool NeedsGpu { get; set; }
     }
 
     public interface ICoreDownloadService
@@ -68,11 +75,20 @@ namespace NzbDrone.Core.Games.Streaming
 
         public List<LibretroCoreInfo> All()
         {
-            return KnownCores.Select(name => new LibretroCoreInfo
+            return KnownCores.Select(name =>
             {
-                Name = name,
-                Platforms = GamePlatforms.All.Where(p => p.LibretroCore == name).Select(p => p.Key).ToList(),
-                Installed = Find(name) != null
+                var path = Find(name);
+                var platforms = GamePlatforms.All.Where(p => p.LibretroCore == name).ToList();
+
+                return new LibretroCoreInfo
+                {
+                    Name = name,
+                    Platforms = platforms.Select(p => p.Key).ToList(),
+                    Installed = path != null,
+                    Size = path != null ? _diskProvider.GetFileSize(path) : null,
+                    Downloaded = path != null ? _diskProvider.FileGetLastWrite(path).ToUniversalTime() : null,
+                    NeedsGpu = platforms.Any(p => p.NeedsGpu)
+                };
             }).ToList();
         }
 

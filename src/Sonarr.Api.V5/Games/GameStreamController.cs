@@ -14,6 +14,16 @@ public class StreamAnswerResource
     public string? Sdp { get; set; }
 }
 
+public class StreamStatusResource
+{
+    // Whether cinnabarr-play, the game streamer, is installed.
+    public bool Available { get; set; }
+    public required string CoresFolder { get; set; }
+
+    // Where BIOS files go, under the names each core expects.
+    public required string SystemFolder { get; set; }
+}
+
 // Streaming games from the server with cinnabarr-play (docs/cinnabarr/JELLYFIN.md step G7): one game at a time.
 // The browser gets a WebRTC offer from POST game/{id}/stream and sends its answer back.
 [V5ApiController("game")]
@@ -22,12 +32,26 @@ public class GameStreamController : Controller
     private readonly IGameService _gameService;
     private readonly IGameStreamService _streamService;
     private readonly ICoreDownloadService _cores;
+    private readonly IPlayEngine _playEngine;
 
-    public GameStreamController(IGameService gameService, IGameStreamService streamService, ICoreDownloadService cores)
+    public GameStreamController(IGameService gameService, IGameStreamService streamService, ICoreDownloadService cores, IPlayEngine playEngine)
     {
         _gameService = gameService;
         _streamService = streamService;
         _cores = cores;
+        _playEngine = playEngine;
+    }
+
+    [HttpGet("stream/status")]
+    [Produces("application/json")]
+    public Ok<StreamStatusResource> GetStatus()
+    {
+        return TypedResults.Ok(new StreamStatusResource
+        {
+            Available = _playEngine.IsAvailable,
+            CoresFolder = _playEngine.CoresFolder,
+            SystemFolder = _playEngine.SystemFolder
+        });
     }
 
     // Whether the game can be streamed now, and if not, why.

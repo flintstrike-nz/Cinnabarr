@@ -54,7 +54,7 @@ The image includes `cinnabarr-play`, the game streamer ([JELLYFIN.md](JELLYFIN.m
 - **Settings**, as environment variables:
   - `CINNABARR_PLAY_ENCODER`: `auto` (the default), `nvenc` or `x264`.
   - `CINNABARR_PLAY_UDP_PORTS`: the WebRTC ports. The default is `50000-50100`, and it must match the published range.
-- **Cores** (the emulators): Cinnabarr doesn't ship them. Download each one at your request with `POST /api/v5/game/cores/<name>/download` (`GET /api/v5/game/cores` lists them); they are stored in `/config/play/cores`.
+- **Cores** (the emulators): Cinnabarr doesn't ship them. Download the ones you want from **Games → Emulator cores**; they are stored in `/config/play/cores`. That page also shows whether the streamer was found and where BIOS files go.
 - **BIOS files:** each core looks for them under its own file names in `/config/play/system`. Cinnabarr doesn't include any.
 - **If the TV shows nothing:** the stream runs over the published UDP ports, and Docker's default network usually handles that. If streams never start, run the container with `network_mode: host` (and drop the `ports:` list): the streamer then sees the server's real address.
 
