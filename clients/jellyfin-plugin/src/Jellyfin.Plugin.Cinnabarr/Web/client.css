@@ -503,3 +503,45 @@ html.cnb-open body {
     background: #000;
     z-index: 2;
 }
+
+/* Streamed play */
+
+.cnb-stream {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    background: #000;
+}
+
+.cnb-streamVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.cnb-streamStatus {
+    position: absolute;
+    top: 0.8em;
+    right: 1em;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.8em;
+}
+
+.cnb-streamHint {
+    position: absolute;
+    left: 50%;
+    bottom: 1.5em;
+    transform: translateX(-50%);
+    padding: 0.6em 1.2em;
+    border-radius: 0.6em;
+    background: rgba(20, 20, 24, 0.85);
+    transition: opacity 0.4s;
+}
+
+.cnb-streamHint.cnb-gone {
+    opacity: 0;
+}

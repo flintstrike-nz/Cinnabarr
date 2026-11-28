@@ -335,6 +335,40 @@ namespace Jellyfin.Plugin.Cinnabarr.Api
             return await Forward(CinnabarrRoles.Player, HttpMethod.Put, $"game/{id}/state", content, null, ct).ConfigureAwait(false);
         }
 
+        // Streaming from the server (cinnabarr-play, docs/cinnabarr/JELLYFIN.md step G7).
+        [HttpGet("Games/{id:int}/Stream")]
+        public Task<IActionResult> GameStreamInfo([FromRoute] int id, CancellationToken ct) => Forward(CinnabarrRoles.Player, HttpMethod.Get, $"game/{id}/stream", ct);
+
+        // Returns { sessionId, sdp }: the WebRTC offer.
+        [HttpPost("Games/{id:int}/Stream")]
+        public Task<IActionResult> StartGameStream([FromRoute] int id, CancellationToken ct) => Forward(CinnabarrRoles.Player, HttpMethod.Post, $"game/{id}/stream", ct);
+
+        [HttpPost("Games/Stream/{sessionId}/Answer")]
+        [Consumes("application/json")]
+        public Task<IActionResult> AnswerGameStream([FromRoute] string sessionId, CancellationToken ct)
+        {
+            return SessionId().IsMatch(sessionId ?? string.Empty)
+                ? ForwardJsonBody(CinnabarrRoles.Player, $"game/stream/{sessionId}/answer", ct)
+                : Task.FromResult<IActionResult>(NotFound());
+        }
+
+        [HttpGet("Games/Stream/{sessionId}")]
+        public Task<IActionResult> GameStreamStats([FromRoute] string sessionId, CancellationToken ct)
+        {
+            return SessionId().IsMatch(sessionId ?? string.Empty)
+                ? Forward(CinnabarrRoles.Player, HttpMethod.Get, $"game/stream/{sessionId}", ct)
+                : Task.FromResult<IActionResult>(NotFound());
+        }
+
+        // Saves where the player is (unless save=false) and stops.
+        [HttpDelete("Games/Stream/{sessionId}")]
+        public Task<IActionResult> StopGameStream([FromRoute] string sessionId, [FromQuery] bool save = true, CancellationToken ct = default)
+        {
+            return SessionId().IsMatch(sessionId ?? string.Empty)
+                ? Forward(CinnabarrRoles.Player, HttpMethod.Delete, $"game/stream/{sessionId}" + Query(("save", save ? "true" : "false")), ct)
+                : Task.FromResult<IActionResult>(NotFound());
+        }
+
         [HttpGet("Games/Bios/{platformKey}")]
         public Task<IActionResult> GameBios([FromRoute] string platformKey, CancellationToken ct)
         {
@@ -385,6 +419,9 @@ namespace Jellyfin.Plugin.Cinnabarr.Api
 
         [GeneratedRegex("^[A-Za-z0-9]{1,64}$")]
         private static partial Regex DownloadId();
+
+        [GeneratedRegex("^[0-9a-f]{16}$")]
+        private static partial Regex SessionId();
 
         private Task<IActionResult> EngineAction(string downloadId, string action, CancellationToken ct)
         {
