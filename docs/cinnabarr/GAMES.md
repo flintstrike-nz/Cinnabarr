@@ -21,7 +21,9 @@ A third library next to Series and Movies: **Games**. A game belongs to a **plat
 | G7 | Stream the consoles a TV cannot emulate (PlayStation 2, GameCube, Wii, and PlayStation / N64 where the TV is too slow) from the server with `cinnabarr-play` | an NVIDIA GPU on the server; see [JELLYFIN.md](JELLYFIN.md) |
 | G8 | Wii U (experimental), through standalone Cemu | G7 |
 
-Acquiring ROMs is out of scope. Cinnabarr does not search for, download or link to ROMs. The games library only manages files the user already has, and the legal notice shown before the engine is used is extended to say so.
+**Games search** (built): *Search games* on the Games page searches the owner's own indexers for one platform's games, in the Newznab/Torznab console categories (Console and Console/Other, or the Wii and Wii U categories for those), and lists what they find: title, size, seeders and leechers, indexer and age. *Grab* sends a release to the built-in engine, which saves it in the platform's folder of a Games root folder (`<root>/SNES`, `<root>/Mega Drive` and so on, so the scanner knows the platform). Like any grab it is held until Cinnabarr has chosen its files: only game files are downloaded (the platforms' ROM and disc image extensions, plus `.bin`, `.ccd`, `.sub` and `.sbi` disc tracks); programs, readmes and everything else are excluded. When it finishes the Games library is scanned. In Downloads it is shown as a game and is never imported or renamed.
+
+There is no wanted list and no automatic search: the owner picks each release. Cinnabarr points at no indexer or ROM site of its own. The user is responsible for having the right to what they download, and the legal notice shown before the engine is used says so.
 
 ## 3. Playing in the browser
 

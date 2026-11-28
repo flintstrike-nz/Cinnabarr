@@ -55,7 +55,7 @@ Wii U is the exception: there is no libretro core, only the standalone Cemu emul
 
 Server: Linux/Docker with an NVIDIA GPU (NVENC for encoding, EGL/OpenGL or Vulkan for the cores). One streamed session at a time.
 
-Cores are never bundled. As in GAMES.md, they are downloaded from the libretro buildbot only when the owner asks for them. BIOS files (PlayStation, PlayStation 2) and Wii U keys are supplied by the owner. Acquiring ROMs, BIOS files or keys stays out of scope.
+Cores are never bundled. As in GAMES.md, they are downloaded from the libretro buildbot only when the owner asks for them. BIOS files (PlayStation, PlayStation 2) and Wii U keys are supplied by the owner. BIOS files and keys are never searched for or downloaded. Games themselves can be found on the owner's own indexers with games search on Cinnabarr's Games page (GAMES.md §2); the TV screens don't offer it yet.
 
 ## 5. Steps (one pull request each)
 

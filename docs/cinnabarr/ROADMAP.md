@@ -29,7 +29,7 @@ Cinnabarr is **one app with one mental model**, not four tools sharing a browser
 6. **Torrent-only.** Usenet indexers and Usenet download clients are removed.
 7. **State is always true.** Every fact has exactly one owner (§4.4). Torrents are never lost or seeding out of sight.
 8. **Download straight to the final place.** No download folder, no import copy (§4.8).
-9. **Only video and subtitle files ever reach disk** (§4.8).
+9. **Only video and subtitle files ever reach disk** (§4.8). The one exception is a game grabbed on the games search page, of which only game files are downloaded (GAMES.md §2).
 10. **The library is flat and consistently named.** No torrent folders are left behind (§4.11).
 11. **Seeding is optional and never costs you a file** (§4.10).
 
@@ -228,6 +228,7 @@ There is no separate download folder and no import copy. Each file is written st
 - Subtitles: `srt`, `ass`, `ssa`, `vtt`, `sub`, `idx`, `sup`.
 - Only the real final extension counts, so `movie.mkv.exe` is excluded.
 - A torrent with no video file, or only archives (`rar`, `zip`, …), is rejected, blocklisted, and searched again.
+- A game from games search (GAMES.md §2) has its own whitelist instead: the game platforms' ROM and disc image extensions, and disc track files. It downloads into a Games root folder and isn't imported.
 
 **Import is per file, after validation.** While a file downloads it has its hidden pending name plus the engine's `.!qB` suffix, so media servers never see it. When the engine reports that one file is complete, Cinnabarr runs a **per-file import** for it straight away, without waiting for the rest of the torrent:
 1. Run the post-completion checks (below) on that file.

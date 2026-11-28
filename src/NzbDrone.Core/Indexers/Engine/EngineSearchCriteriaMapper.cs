@@ -59,7 +59,7 @@ namespace NzbDrone.Core.Indexers.Engine
             return Tiers();
         }
 
-        // A plain text search: the query as typed, in every category.
+        // A plain text search: the query as typed, in the criteria's categories (every category when it has none).
         public static List<List<EngineCriteria>> Map(FreeTextSearchCriteria criteria, IndexerCapabilities caps)
         {
             if (!caps.SearchAvailable)
@@ -67,7 +67,7 @@ namespace NzbDrone.Core.Indexers.Engine
                 return Tiers();
             }
 
-            return Tiers(Tier(Basic(criteria.Query, Array.Empty<int>())));
+            return Tiers(Tier(Basic(criteria.Query, criteria.Categories?.ToArray() ?? Array.Empty<int>())));
         }
 
         public static List<List<EngineCriteria>> Map(MovieSearchCriteria criteria, IndexerCapabilities caps, EngineSearchOptions options)

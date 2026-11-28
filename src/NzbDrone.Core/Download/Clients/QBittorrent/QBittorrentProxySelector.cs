@@ -59,6 +59,10 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
         // changed): the engine checks the files and carries on seeding.
         void AdoptTorrentFromFile(string fileName, byte[] fileContent, string savePath, bool stopped, QBittorrentSettings settings);
 
+        // A game from games search, saved under savePath (a Games root folder's platform folder): held for preparation
+        // like a grab and tagged as a game. Give either a magnet link or a .torrent file.
+        void AddGameTorrent(string magnetLink, string fileName, byte[] fileContent, string savePath, QBittorrentSettings settings);
+
         QBittorrentTransferInfo GetTransferInfo(QBittorrentSettings settings);
         bool GetAlternativeSpeedLimitsEnabled(QBittorrentSettings settings);
         void ToggleAlternativeSpeedLimits(QBittorrentSettings settings);

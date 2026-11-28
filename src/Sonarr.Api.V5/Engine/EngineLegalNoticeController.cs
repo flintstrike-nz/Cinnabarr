@@ -31,7 +31,7 @@ public class EngineLegalNoticeController : Controller
         return TypedResults.Ok(new EngineLegalNoticeResource
         {
             Accepted = _configService.EngineLegalNoticeAccepted,
-            Text = $"{BuildInfo.AppName}'s built-in download engine is a file sharing program. When you download a torrent, its data is made available to others by uploading it. Any content you download or share is your sole responsibility. This notice is shown once."
+            Text = $"{BuildInfo.AppName}'s built-in download engine is a file sharing program. When you download a torrent, its data is made available to others by uploading it. Any content you download or share is your sole responsibility, including games: only download what you have the right to. This notice is shown once."
         });
     }
 

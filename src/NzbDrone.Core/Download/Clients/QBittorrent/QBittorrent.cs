@@ -311,7 +311,8 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
                     DownloadClientInfo = DownloadClientItemClientInfo.FromDownloadClient(this, Settings.TvImportedCategory.IsNotNullOrWhiteSpace()),
                     RemainingSize = (long)(torrent.Size * (1.0 - torrent.Progress)),
                     RemainingTime = GetRemainingTime(torrent),
-                    SeedRatio = torrent.Ratio
+                    SeedRatio = torrent.Ratio,
+                    IsGame = _engineClientRegistry.IsEngineClient(Definition.Id) && EngineTorrentTags.HasTag(torrent.Tags, EngineTorrentTags.Game)
                 };
 
                 // Avoid removing torrents that haven't reached the global max ratio.

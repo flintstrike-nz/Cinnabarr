@@ -10,6 +10,7 @@ import ImportSeriesSelectFolder from 'AddSeries/ImportSeries/SelectFolder/Import
 import CalendarPage from 'Calendar/CalendarPage';
 import NotFound from 'Components/NotFound';
 import GameCores from 'Game/GameCores';
+import GameSearch from 'Game/GameSearch';
 import GamesIndex from 'Game/GamesIndex';
 import PlayGame from 'Game/PlayGame';
 import LibraryIndex from 'Library/LibraryIndex';
@@ -76,6 +77,7 @@ export function appRouteElements() {
       <Route path="/doctor" element={<Doctor />} />
       <Route path="/games" element={<GamesIndex />} />
       <Route path="/games/cores" element={<GameCores />} />
+      <Route path="/games/search" element={<GameSearch />} />
       <Route path="/games/:id/play" element={<PlayGame />} />
       <Route
         path="/reorganise"

@@ -9,6 +9,7 @@ using NzbDrone.Core.Download.Clients.QBittorrent;
 using NzbDrone.Core.Download.Engine;
 using NzbDrone.Core.MediaFiles.TorrentInfo;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.Download.EngineTests
 {
@@ -240,6 +241,20 @@ namespace NzbDrone.Core.Test.Download.EngineTests
             Assert.Throws<EngineControlException>(() => Subject.AddMagnet("magnet:?xt=urn:btih:" + Ready));
 
             _proxy.Verify(p => p.AddManualTorrentFromUrl(It.IsAny<string>(), It.IsAny<QBittorrentSettings>()), Times.Never());
+        }
+
+        [Test]
+        public void should_add_a_game_into_its_folder()
+        {
+            var content = new byte[] { 1, 2, 3 };
+            var folder = "/games/SNES".AsOsAgnostic();
+            Mocker.GetMock<ITorrentFileInfoReader>().Setup(s => s.GetHashFromTorrentFile(content)).Returns(new string('e', 40));
+
+            Subject.AddGame(null, "game.torrent", content, folder).Should().Be(new string('E', 40));
+            Subject.AddGame("magnet:?xt=urn:btih:" + new string('f', 40), null, null, folder).Should().Be(new string('F', 40));
+
+            _proxy.Verify(p => p.AddGameTorrent(null, "game.torrent", content, folder, _settings), Times.Once());
+            _proxy.Verify(p => p.AddGameTorrent("magnet:?xt=urn:btih:" + new string('f', 40), null, null, folder, _settings), Times.Once());
         }
 
         [Test]

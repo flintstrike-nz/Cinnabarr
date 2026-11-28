@@ -128,6 +128,10 @@ namespace NzbDrone.Core.Download.Engine
                 {
                     PrepareMovieTorrent(proxy, settings, torrent, hash, movieGrab);
                 }
+                else if (EngineTorrentTags.HasTag(torrent.Tags, EngineTorrentTags.Game))
+                {
+                    PrepareGameTorrent(proxy, settings, torrent, hash);
+                }
                 else if (EngineTorrentTags.HasTag(torrent.Tags, EngineTorrentTags.Manual))
                 {
                     PrepareManualTorrent(proxy, settings, torrent, hash);
@@ -247,9 +251,21 @@ namespace NzbDrone.Core.Download.Engine
         // folder; Manual Import links it to the library. With nothing wanted it isn't started.
         private void PrepareManualTorrent(IQBittorrentProxy proxy, QBittorrentSettings settings, QBittorrentTorrent torrent, string hash)
         {
+            PrepareWithWhitelist(proxy, settings, torrent, hash, EngineFileWhitelist.IsWanted, "added by hand", "video or subtitle files");
+        }
+
+        // A game from games search: only game files (ROMs, disc images and their track files) are downloaded, where
+        // it was added (a Games root folder). With none it isn't started.
+        private void PrepareGameTorrent(IQBittorrentProxy proxy, QBittorrentSettings settings, QBittorrentTorrent torrent, string hash)
+        {
+            PrepareWithWhitelist(proxy, settings, torrent, hash, GameFileWhitelist.IsWanted, "game", "game files");
+        }
+
+        private void PrepareWithWhitelist(IQBittorrentProxy proxy, QBittorrentSettings settings, QBittorrentTorrent torrent, string hash, Func<string, bool> isWanted, string kind, string wantedFiles)
+        {
             var files = proxy.GetTorrentFiles(hash, settings);
             var excluded = files.Select((file, index) => (file, index))
-                .Where(f => !EngineFileWhitelist.IsWanted(f.file.Name))
+                .Where(f => !isWanted(f.file.Name))
                 .Select(f => f.index)
                 .ToList();
 
@@ -266,12 +282,12 @@ namespace NzbDrone.Core.Download.Engine
             }
             else
             {
-                _logger.Warn("'{0}' has no video or subtitle files, so nothing in it is downloaded", torrent.Name);
+                _logger.Warn("'{0}' has no {1}, so nothing in it is downloaded", torrent.Name, wantedFiles);
             }
 
             proxy.AddTags(hash, new[] { EngineTorrentTags.Prepared }, settings);
 
-            _logger.Info("Prepared '{0}' (added by hand): {1} of {2} file(s) will be downloaded", torrent.Name, wanted, files.Count);
+            _logger.Info("Prepared '{0}' ({1}): {2} of {3} file(s) will be downloaded", torrent.Name, kind, wanted, files.Count);
         }
 
         private EngineFileMap MapToLibrary(string downloadId, EpisodeHistory grab, List<QBittorrentTorrentFile> files)
