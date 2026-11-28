@@ -2,7 +2,7 @@
 
 Cinnabarr's game streamer. It runs a **libretro core** (the emulators RetroArch uses) on the server, encodes the picture with the GPU (NVIDIA NVENC, or x264 on the CPU) and sound with Opus, and sends both to a browser over **WebRTC**. Controller input comes back on a WebRTC data channel. This is for the consoles a TV can't emulate itself: PlayStation 2, GameCube, Wii, and Nintendo 64 / PlayStation on slow TVs. The plan is [docs/cinnabarr/JELLYFIN.md](../../docs/cinnabarr/JELLYFIN.md), section 3 and steps G7–G8.
 
-**Status: G7a, the prototype.** It plays software-rendered cores (SNES, NES, Mega Drive and so on, and the test core). GPU-rendered cores (N64, PS2, GameCube, Wii) need G7c. Cinnabarr doesn't start it yet (G7b). The Jellyfin screens don't use it yet (G7d).
+**Status: G7a, the prototype.** It plays software-rendered cores (SNES, NES, Mega Drive and so on, and the test core). GPU-rendered cores (N64, PS2, GameCube, Wii) need G7c. Cinnabarr starts it on demand (G7b; see JELLYFIN.md section 9). The Jellyfin screens don't use it yet (G7d).
 
 ## Why not RetroArch itself
 

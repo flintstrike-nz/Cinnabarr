@@ -96,6 +96,7 @@ namespace NzbDrone.Core.HealthCheck
         OidcNotConfigured,
         Package,
         PasswordResetTokenConfigured,
+        PlayEngineNotFound,
         ProxyBadRequest,
         ProxyFailed,
         ProxyResolveIp,
