@@ -38,6 +38,9 @@ namespace NzbDrone.Core.Games
 
         // The emulator will not start without a BIOS (or, for Wii U, keys) the owner supplies.
         public bool NeedsBios { get; set; }
+
+        // Its streaming core draws with the GPU (OpenGL), so streaming it needs a GPU on the server.
+        public bool NeedsGpu { get; set; }
     }
 
     public static class GamePlatforms
@@ -95,7 +98,8 @@ namespace NzbDrone.Core.Games
                 FolderNames = new[] { "n64", "nintendo64" },
                 Core = "n64",
                 Play = GamePlayMode.Auto,
-                LibretroCore = "mupen64plus_next"
+                LibretroCore = "mupen64plus_next",
+                NeedsGpu = true
             },
             new GamePlatform
             {
@@ -116,6 +120,7 @@ namespace NzbDrone.Core.Games
                 FolderNames = new[] { "ps2", "playstation2", "sonyplaystation2" },
                 Play = GamePlayMode.Stream,
                 LibretroCore = "pcsx2",
+                NeedsGpu = true,
                 NeedsBios = true
             },
             new GamePlatform
@@ -125,7 +130,8 @@ namespace NzbDrone.Core.Games
                 Extensions = new[] { ".iso", ".gcm", ".rvz", ".gcz", ".ciso", ".m3u" },
                 FolderNames = new[] { "gc", "gcn", "ngc", "gamecube", "nintendogamecube" },
                 Play = GamePlayMode.Stream,
-                LibretroCore = "dolphin"
+                LibretroCore = "dolphin",
+                NeedsGpu = true
             },
             new GamePlatform
             {
@@ -134,7 +140,8 @@ namespace NzbDrone.Core.Games
                 Extensions = new[] { ".iso", ".wbfs", ".rvz", ".gcz", ".wia" },
                 FolderNames = new[] { "wii", "nintendowii" },
                 Play = GamePlayMode.Stream,
-                LibretroCore = "dolphin"
+                LibretroCore = "dolphin",
+                NeedsGpu = true
             },
             new GamePlatform
             {

@@ -162,6 +162,7 @@ All of the following are under `/api/v5` with `X-Api-Key`.
 | `GET game/stream/{sessionId}` | The streamer's stats |
 | `DELETE game/stream/{sessionId}?save=true` | Saves the state (unless `save=false`) and stops |
 | `GET game/cores` | The cores the platforms use, and which are downloaded |
-| `POST game/cores/{name}/download` | Downloads a core, at the owner's request |
+| `POST game/cores/{name}/download` | Downloads a core, at the owner's request. The **Games → Emulator cores** page in Cinnabarr does this with a button. |
+| `GET game/stream/status` | `{ available, coresFolder, systemFolder }` |
 
 Software-rendered cores stream: NES, SNES, Master System, Mega Drive, and PlayStation with swanstation's software renderer. Since G7c, GPU cores do too: N64, PS2, GameCube and Wii, drawn through a headless EGL context on the NVIDIA GPU.

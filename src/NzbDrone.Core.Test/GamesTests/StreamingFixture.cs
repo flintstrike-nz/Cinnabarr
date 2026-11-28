@@ -81,9 +81,18 @@ namespace NzbDrone.Core.Test.GamesTests
         [Test]
         public void should_report_installed_cores()
         {
-            Mocker.GetMock<IDiskProvider>().Setup(d => d.FileExists(Path.Combine(_cores, CoreDownloadService.FileName("snes9x")))).Returns(true);
+            var snes9x = Path.Combine(_cores, CoreDownloadService.FileName("snes9x"));
+            Mocker.GetMock<IDiskProvider>().Setup(d => d.FileExists(snes9x)).Returns(true);
+            Mocker.GetMock<IDiskProvider>().Setup(d => d.GetFileSize(snes9x)).Returns(2952800);
+            Mocker.GetMock<IDiskProvider>().Setup(d => d.FileGetLastWrite(snes9x)).Returns(new DateTime(2026, 11, 28, 8, 0, 0, DateTimeKind.Utc));
 
             var all = Subject.All();
+
+            all.Single(c => c.Name == "snes9x").Size.Should().Be(2952800);
+            all.Single(c => c.Name == "snes9x").Downloaded.Should().Be(new DateTime(2026, 11, 28, 8, 0, 0, DateTimeKind.Utc));
+            all.Single(c => c.Name == "snes9x").NeedsGpu.Should().BeFalse();
+            all.Single(c => c.Name == "dolphin").Size.Should().BeNull();
+            all.Where(c => c.NeedsGpu).Select(c => c.Name).Should().BeEquivalentTo(new[] { "mupen64plus_next", "pcsx2", "dolphin" });
 
             all.Single(c => c.Name == "snes9x").Installed.Should().BeTrue();
             all.Single(c => c.Name == "snes9x").Platforms.Should().Contain("snes");

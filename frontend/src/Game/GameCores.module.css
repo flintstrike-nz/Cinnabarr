@@ -1,0 +1,66 @@
+.intro {
+  max-width: 900px;
+  color: var(--inkSoft);
+}
+
+.status {
+  margin: 12px 0 20px;
+  font-weight: 600;
+}
+
+.missing {
+  color: var(--warningColor);
+}
+
+.table {
+  width: 100%;
+  max-width: 1100px;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borderColor);
+  vertical-align: top;
+  text-align: left;
+}
+
+.table th {
+  color: var(--inkSoft);
+  font-weight: 600;
+}
+
+.name {
+  font-weight: 600;
+  font-family: var(--monoSpaceFontFamily);
+}
+
+.gpu {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--paperWarm);
+  color: var(--inkSoft);
+  font-size: 12px;
+}
+
+.notInstalled {
+  color: var(--inkSoft);
+}
+
+.error {
+  margin-top: 6px;
+  color: var(--dangerColor);
+}
+
+.folder {
+  margin-top: 24px;
+  max-width: 900px;
+  color: var(--inkSoft);
+}
+
+.path {
+  font-family: var(--monoSpaceFontFamily);
+}
