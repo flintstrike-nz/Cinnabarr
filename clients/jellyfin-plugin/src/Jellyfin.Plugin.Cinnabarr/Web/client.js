@@ -1041,26 +1041,281 @@
         overlay.appendChild(detailEl);
         focus(actions.querySelector('.cnb-f'));
 
-        api('Games/' + game.id + '/Play').then(function (info) {
+        Promise.all([
+            api('Games/' + game.id + '/Play'),
+            api('Games/' + game.id + '/Stream').catch(function () { return null; })
+        ]).then(function (results) {
             if (!detailEl) {
                 return;
             }
-            if (!info || !info.playable) {
-                note.textContent = (info && info.reason) || 'This game cannot be played here.';
+            var info = results[0];
+            var stream = results[1];
+            var platform = platformOf(game);
+            var browserOk = !!(info && info.playable && !(info.needsBios && !info.hasBios));
+            var streamOk = !!(stream && stream.canStream);
+            var preferStream = streamOk && (!browserOk || (platform && platform.play === 'stream'));
+
+            if (!browserOk && !streamOk) {
+                var reasons = [];
+                if (info && info.needsBios && !info.hasBios) {
+                    reasons.push('This needs your own BIOS on the Cinnabarr server, at config/bios/' + game.platformKey + '.bin. Cinnabarr does not include one.');
+                } else if (info && info.reason) {
+                    reasons.push(info.reason);
+                }
+                if (stream && stream.reason) {
+                    reasons.push('Streaming: ' + stream.reason);
+                }
+                note.textContent = reasons.join(' ') || 'This game cannot be played here.';
                 return;
             }
-            if (info.needsBios && !info.hasBios) {
-                note.textContent = 'This needs your own BIOS on the Cinnabarr server, at config/bios/' + game.platformKey + '.bin. Cinnabarr does not include one.';
-                return;
+
+            var first = null;
+            if (streamOk) {
+                var streamButton = button(stream.hasState ? 'Continue (streamed)' : 'Stream from server', preferStream ? 'cnb-primary' : '', function () {
+                    startStream(game);
+                });
+                actions.insertBefore(streamButton, actions.firstChild);
+                first = preferStream ? streamButton : first;
             }
-            var play = button(info.hasState ? 'Continue' : 'Play', 'cnb-primary', function () {
-                startGame(game, info);
-            });
-            actions.insertBefore(play, actions.firstChild);
-            focus(play);
+            if (browserOk) {
+                var play = button(info.hasState ? 'Continue' : 'Play', preferStream ? '' : 'cnb-primary', function () {
+                    startGame(game, info);
+                });
+                actions.insertBefore(play, actions.firstChild);
+                first = first || play;
+            }
+            focus(first);
         }).catch(function (e) {
             note.textContent = e.message;
         });
+    }
+
+    // ---- Streamed play (cinnabarr-play on the server, over WebRTC) ----
+
+    // Standard gamepad buttons, as libretro joypad bits (B 0, Y 1, Select 2, Start 3, Up 4, Down 5, Left 6, Right 7,
+    // A 8, X 9, L 10, R 11, L2 12, R2 13, L3 14, R3 15). The bottom face button is libretro's B, like a SNES pad.
+    var PAD_TO_RETRO = [0, 8, 1, 9, 10, 11, 12, 13, 2, 3, 14, 15, 4, 5, 6, 7];
+
+    // The remote alone can play simple games: arrows are the d-pad, OK is A, Play/Pause is Start.
+    var REMOTE_TO_RETRO = { 37: 6, 38: 4, 39: 7, 40: 5, 13: 8, 415: 3, 19: 3 };
+
+    var streaming = null;
+
+    function waitForIce(pc) {
+        return new Promise(function (resolve) {
+            if (pc.iceGatheringState === 'complete') {
+                resolve();
+                return;
+            }
+            pc.addEventListener('icegatheringstatechange', function () {
+                if (pc.iceGatheringState === 'complete') {
+                    resolve();
+                }
+            });
+            setTimeout(resolve, 3000);
+        });
+    }
+
+    function startStream(game) {
+        var returnFocus = detailEl ? detailEl.__returnFocus : null;
+        closeDetail();
+
+        var wrap = el('div', 'cnb-stream');
+        var video = el('video', 'cnb-streamVideo');
+        video.autoplay = true;
+        video.setAttribute('playsinline', '');
+        wrap.appendChild(video);
+        var status = el('div', 'cnb-streamStatus', 'Starting ' + game.title + '…');
+        wrap.appendChild(status);
+        var hint = el('div', 'cnb-streamHint', 'To leave: press Back on the remote, or hold Select + Start on the controller.');
+        wrap.appendChild(hint);
+        overlay.appendChild(wrap);
+
+        var s = {
+            gameId: game.id,
+            wrap: wrap,
+            video: video,
+            status: status,
+            pc: null,
+            channel: null,
+            sessionId: null,
+            returnFocus: returnFocus,
+            keys: 0,
+            sent: -1,
+            sentAt: 0,
+            comboSince: 0,
+            statsTimer: null
+        };
+        streaming = s;
+        startPad();
+
+        api('Games/' + game.id + '/Stream', { method: 'POST' }).then(function (start) {
+            if (streaming !== s) {
+                api('Games/Stream/' + start.sessionId + '?save=false', { method: 'DELETE' }).catch(function () {});
+                return null;
+            }
+            s.sessionId = start.sessionId;
+            var pc = new RTCPeerConnection();
+            s.pc = pc;
+            var media = new MediaStream();
+            pc.ontrack = function (e) {
+                // Play frames as soon as they arrive: no extra buffering where the browser lets us choose.
+                if ('playoutDelayHint' in e.receiver) {
+                    e.receiver.playoutDelayHint = 0;
+                }
+                if ('jitterBufferTarget' in e.receiver) {
+                    e.receiver.jitterBufferTarget = 0;
+                }
+                media.addTrack(e.track);
+                video.srcObject = media;
+                var playing = video.play();
+                if (playing && playing.catch) {
+                    playing.catch(function () {
+                        video.muted = true;
+                        video.play();
+                    });
+                }
+            };
+            pc.ondatachannel = function (e) {
+                s.channel = e.channel;
+                s.channel.binaryType = 'arraybuffer';
+            };
+            pc.onconnectionstatechange = function () {
+                if (streaming === s && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) {
+                    toast('The stream was lost.');
+                    leaveStream();
+                }
+            };
+            return pc.setRemoteDescription({ type: 'offer', sdp: start.sdp })
+                .then(function () { return pc.createAnswer(); })
+                .then(function (answer) { return pc.setLocalDescription(answer); })
+                .then(function () { return waitForIce(pc); })
+                .then(function () {
+                    return api('Games/Stream/' + start.sessionId + '/Answer', { method: 'POST', body: { sdp: pc.localDescription.sdp } });
+                })
+                .then(function () {
+                    status.textContent = '';
+                    s.statsTimer = setInterval(function () { showStreamStats(s); }, 2000);
+                    setTimeout(function () { hint.className = 'cnb-streamHint cnb-gone'; }, 6000);
+                });
+        }).catch(function (e) {
+            if (streaming === s) {
+                toast(e.message || 'Could not start streaming.');
+                leaveStream();
+            }
+        });
+    }
+
+    function showStreamStats(s) {
+        if (!s.pc || streaming !== s) {
+            return;
+        }
+        s.pc.getStats().then(function (report) {
+            var rtt = null;
+            var decoded = 0;
+            var dropped = 0;
+            report.forEach(function (r) {
+                if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.currentRoundTripTime !== undefined) {
+                    rtt = r.currentRoundTripTime * 1000;
+                }
+                if (r.type === 'inbound-rtp' && r.kind === 'video') {
+                    decoded = r.framesDecoded || 0;
+                    dropped = r.framesDropped || 0;
+                }
+            });
+            s.status.textContent = (rtt !== null ? Math.round(rtt) + ' ms round trip · ' : '') + decoded + ' frames' + (dropped ? ', ' + dropped + ' dropped' : '');
+        }).catch(function () {});
+    }
+
+    function sendStreamInput(s, mask, force) {
+        if (!s.channel || s.channel.readyState !== 'open') {
+            return;
+        }
+        var now = Date.now();
+        if (!force && mask === s.sent && now - s.sentAt < 50) {
+            return;
+        }
+        s.sent = mask;
+        s.sentAt = now;
+        var message = new ArrayBuffer(12);
+        var view = new DataView(message);
+        view.setUint8(0, 1);
+        view.setUint8(1, 0);
+        view.setUint16(2, mask, true);
+        s.channel.send(message);
+    }
+
+    // Called on every animation frame while streaming: reads the controller, sends it, watches for Select + Start.
+    function streamInput(pads) {
+        var s = streaming;
+        var mask = s.keys;
+        var combo = false;
+        for (var p = 0; p < pads.length; p++) {
+            var pad = pads[p];
+            if (!pad || !pad.connected) {
+                continue;
+            }
+            for (var b = 0; b < pad.buttons.length && b < 16; b++) {
+                if (pad.buttons[b] && pad.buttons[b].pressed) {
+                    mask |= 1 << PAD_TO_RETRO[b];
+                }
+            }
+            var x = pad.axes[0] || 0;
+            var y = pad.axes[1] || 0;
+            if (x < -0.5) { mask |= 1 << 6; }
+            if (x > 0.5) { mask |= 1 << 7; }
+            if (y < -0.5) { mask |= 1 << 4; }
+            if (y > 0.5) { mask |= 1 << 5; }
+            if (pad.buttons[8] && pad.buttons[9] && pad.buttons[8].pressed && pad.buttons[9].pressed) {
+                combo = true;
+            }
+        }
+        if (combo) {
+            s.comboSince = s.comboSince || Date.now();
+            if (Date.now() - s.comboSince > 1500) {
+                s.comboSince = 0;
+                leaveStream();
+                return;
+            }
+        } else {
+            s.comboSince = 0;
+        }
+        sendStreamInput(s, mask & 0xffff, false);
+    }
+
+    function streamKey(e, down) {
+        var bit = REMOTE_TO_RETRO[e.keyCode];
+        if (bit === undefined) {
+            return false;
+        }
+        if (down) {
+            streaming.keys |= 1 << bit;
+        } else {
+            streaming.keys &= ~(1 << bit);
+        }
+        return true;
+    }
+
+    // Saves where the player is and stops the stream on the server.
+    function leaveStream() {
+        var s = streaming;
+        if (!s) {
+            return;
+        }
+        streaming = null;
+        if (s.statsTimer) {
+            clearInterval(s.statsTimer);
+        }
+        if (s.sessionId) {
+            api('Games/Stream/' + s.sessionId + '?save=true', { method: 'DELETE' }).catch(function () {});
+        }
+        if (s.pc) {
+            s.pc.close();
+        }
+        s.wrap.remove();
+        if (overlay) {
+            render(false, '.cnb-card[data-key="game-' + s.gameId + '"]');
+        }
     }
 
     function startGame(game, info) {
@@ -1166,6 +1421,9 @@
             player.frame.remove();
             player = null;
         }
+        if (streaming) {
+            leaveStream();
+        }
         gamesState.games = null;
         overlay.remove();
         overlay = null;
@@ -1252,6 +1510,10 @@
             leaveGame();
             return;
         }
+        if (streaming) {
+            leaveStream();
+            return;
+        }
         if (closeDetail()) {
             return;
         }
@@ -1262,10 +1524,14 @@
         if (!overlay) {
             return;
         }
-        if (player) {
-            // The game has the controller and the keys; only Back (or Select + Start, in the game page) leaves it.
+        if (player || streaming) {
+            // The game has the controller and the keys; only Back (or Select + Start) leaves it.
             if (action === 'back') {
-                leaveGame();
+                if (player) {
+                    leaveGame();
+                } else {
+                    leaveStream();
+                }
             }
             return;
         }
@@ -1299,6 +1565,16 @@
         if (!e.isTrusted && /^Gamepad/.test(e.key || '')) {
             e.stopImmediatePropagation();
             e.preventDefault();
+            return;
+        }
+        if (streaming) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (KEYS[e.keyCode] === 'back') {
+                leaveStream();
+            } else {
+                streamKey(e, true);
+            }
             return;
         }
         var action = KEYS[e.keyCode];
@@ -1354,7 +1630,10 @@
             return;
         }
         var pads = navigator.getGamepads ? navigator.getGamepads() : [];
-        for (var p = 0; !player && p < pads.length; p++) {
+        if (streaming) {
+            streamInput(pads);
+        }
+        for (var p = 0; !player && !streaming && p < pads.length; p++) {
             var pad = pads[p];
             if (!pad || !pad.connected) {
                 continue;
@@ -1466,6 +1745,12 @@
 
     function start() {
         window.addEventListener('keydown', onKey, true);
+        window.addEventListener('keyup', function (e) {
+            if (streaming && streamKey(e, false)) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }
+        }, true);
         // jellyfin-web rebuilds its header as you move around and when the user changes, so check now and then.
         setInterval(ensureButton, 1500);
         ensureButton();
