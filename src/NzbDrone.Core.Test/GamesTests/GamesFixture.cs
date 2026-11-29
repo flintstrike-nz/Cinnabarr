@@ -5,6 +5,8 @@ using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Messaging.Commands;
+using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
 
 namespace NzbDrone.Core.Test.GamesTests
@@ -234,6 +236,17 @@ namespace NzbDrone.Core.Test.GamesTests
             games.Single(g => g.Title == "Super Mario World").PlatformKey.Should().Be("snes");
             games.Single(g => g.Title == "Final Fantasy VII").PlatformKey.Should().Be("psx");
             games.Single(g => g.Title == "Alex Kidd in Miracle World").PlatformKey.Should().Be("sms");
+        }
+
+        [TestCase(LibraryType.Any, LibraryType.Games, true)]
+        [TestCase(LibraryType.Games, LibraryType.Series, true)]
+        [TestCase(LibraryType.Series, LibraryType.Movies, false)]
+        public void should_scan_when_a_root_folder_starts_or_stops_holding_games(LibraryType previous, LibraryType current, bool scans)
+        {
+            Subject.Handle(new RootFolderLibraryChangedEvent(new RootFolder { Id = 1, Path = "/games" }, previous, current));
+
+            Mocker.GetMock<IManageCommandQueue>()
+                  .Verify(q => q.Push(It.IsAny<ScanGamesCommand>(), It.IsAny<CommandPriority>(), It.IsAny<CommandTrigger>()), scans ? Times.Once() : Times.Never());
         }
     }
 

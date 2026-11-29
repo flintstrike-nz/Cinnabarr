@@ -7,6 +7,7 @@ using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
+using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Organizer;
 using NzbDrone.Core.RootFolders;
@@ -82,6 +83,27 @@ namespace NzbDrone.Core.Test.RootFolderTests
         {
             Subject.Remove(1);
             Mocker.GetMock<IRootFolderRepository>().Verify(c => c.Delete(1), Times.Once());
+        }
+
+        [Test]
+        public void should_say_when_a_root_folder_holds_a_different_library()
+        {
+            Mocker.GetMock<IRootFolderRepository>().Setup(c => c.Get(1)).Returns(new RootFolder { Id = 1, Library = LibraryType.Any });
+
+            Subject.SetLibrary(1, LibraryType.Games);
+
+            Mocker.GetMock<IEventAggregator>()
+                  .Verify(e => e.PublishEvent(It.Is<RootFolderLibraryChangedEvent>(m => m.Previous == LibraryType.Any && m.Current == LibraryType.Games)), Times.Once());
+        }
+
+        [Test]
+        public void should_not_say_anything_when_the_library_stays_the_same()
+        {
+            Mocker.GetMock<IRootFolderRepository>().Setup(c => c.Get(1)).Returns(new RootFolder { Id = 1, Library = LibraryType.Games });
+
+            Subject.SetLibrary(1, LibraryType.Games);
+
+            Mocker.GetMock<IEventAggregator>().Verify(e => e.PublishEvent(It.IsAny<RootFolderLibraryChangedEvent>()), Times.Never());
         }
 
         [TestCase("")]
