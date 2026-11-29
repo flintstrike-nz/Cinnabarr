@@ -94,3 +94,9 @@
 .free {
   font-variant-numeric: tabular-nums;
 }
+
+.saveError {
+  margin-top: 4px;
+  color: var(--dangerColor);
+  font-size: 12.5px;
+}

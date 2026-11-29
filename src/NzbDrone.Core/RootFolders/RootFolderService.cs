@@ -8,6 +8,7 @@ using NzbDrone.Common;
 using NzbDrone.Common.Cache;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Organizer;
 using NzbDrone.Core.Tv;
@@ -35,6 +36,7 @@ namespace NzbDrone.Core.RootFolders
         private readonly ISeriesRepository _seriesRepository;
         private readonly IMovieRepository _movieRepository;
         private readonly INamingConfigService _namingConfigService;
+        private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
         private readonly ICached<string> _cache;
@@ -59,6 +61,7 @@ namespace NzbDrone.Core.RootFolders
                                  IMovieRepository movieRepository,
                                  INamingConfigService namingConfigService,
                                  ICacheManager cacheManager,
+                                 IEventAggregator eventAggregator,
                                  Logger logger)
         {
             _rootFolderRepository = rootFolderRepository;
@@ -66,6 +69,7 @@ namespace NzbDrone.Core.RootFolders
             _seriesRepository = seriesRepository;
             _movieRepository = movieRepository;
             _namingConfigService = namingConfigService;
+            _eventAggregator = eventAggregator;
             _logger = logger;
 
             _cache = cacheManager.GetCache<string>(GetType());
@@ -133,6 +137,7 @@ namespace NzbDrone.Core.RootFolders
 
             GetDetails(rootFolder, seriesPaths, true);
             _cache.Clear();
+            _eventAggregator.PublishEvent(new RootFolderLibraryChangedEvent(rootFolder, null, rootFolder.Library));
 
             return rootFolder;
         }
@@ -140,10 +145,16 @@ namespace NzbDrone.Core.RootFolders
         public RootFolder SetLibrary(int id, LibraryType library)
         {
             var rootFolder = _rootFolderRepository.Get(id);
+            var previous = rootFolder.Library;
 
             rootFolder.Library = library;
             _rootFolderRepository.Update(rootFolder);
             _cache.Clear();
+
+            if (previous != library)
+            {
+                _eventAggregator.PublishEvent(new RootFolderLibraryChangedEvent(rootFolder, previous, library));
+            }
 
             return rootFolder;
         }
@@ -162,8 +173,14 @@ namespace NzbDrone.Core.RootFolders
 
         public void Remove(int id)
         {
+            var rootFolder = _rootFolderRepository.Get(id);
+
             _rootFolderRepository.Delete(id);
             _cache.Clear();
+            if (rootFolder != null)
+            {
+                _eventAggregator.PublishEvent(new RootFolderLibraryChangedEvent(rootFolder, rootFolder.Library, null));
+            }
         }
 
         private static bool IsSpecialFolder(string path)

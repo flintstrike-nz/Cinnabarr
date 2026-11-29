@@ -5,6 +5,7 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Commands;
+using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.RootFolders;
 
 namespace NzbDrone.Core.Games
@@ -17,7 +18,7 @@ namespace NzbDrone.Core.Games
         void Scan();
     }
 
-    public class GameService : IGameService, IExecute<ScanGamesCommand>
+    public class GameService : IGameService, IExecute<ScanGamesCommand>, IHandle<RootFolderLibraryChangedEvent>
     {
         private readonly IGameRepository _repository;
         private readonly IRootFolderService _rootFolderService;
@@ -109,6 +110,15 @@ namespace NzbDrone.Core.Games
         public void Execute(ScanGamesCommand message)
         {
             Scan();
+        }
+
+        // A folder that now holds games (or no longer does) is scanned straight away, not at the next scheduled scan.
+        public void Handle(RootFolderLibraryChangedEvent message)
+        {
+            if (message.Involves(LibraryType.Games))
+            {
+                _commandQueue.Push(new ScanGamesCommand());
+            }
         }
 
         /// <summary>The games in one root folder: a .cue (with its tracks) or .m3u (with its discs) counts once.</summary>
