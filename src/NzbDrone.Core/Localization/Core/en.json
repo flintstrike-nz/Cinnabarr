@@ -2501,6 +2501,7 @@
   "RootFolderLibraryAny": "Any library",
   "RootFolderEmptyHealthCheckMessage": "Empty root folder: {rootFolderPath}",
   "RootFolderFoldersToImport": "{count} folders to import",
+  "RootFolderLibrarySaveError": "The library couldn't be changed: {message}",
   "RootFolderMissingHealthCheckMessage": "Missing root folder: {rootFolderPath}",
   "RootFolderMultipleEmptyHealthCheckMessage": "Multiple root folders are empty: {rootFolderPaths}",
   "RootFolderMultipleMissingHealthCheckMessage": "Multiple root folders are missing: {rootFolderPaths}",

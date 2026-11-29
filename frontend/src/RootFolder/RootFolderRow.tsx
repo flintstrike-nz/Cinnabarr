@@ -8,6 +8,7 @@ import Link from 'Components/Link/Link';
 import ConfirmModal from 'Components/Modal/ConfirmModal';
 import { icons, kinds, sizes } from 'Helpers/Props';
 import formatBytes from 'Utilities/Number/formatBytes';
+import getErrorMessage from 'Utilities/Object/getErrorMessage';
 import translate from 'Utilities/String/translate';
 import {
   RootFolder,
@@ -62,7 +63,7 @@ function RootFolderRow(props: RootFolderRowProps) {
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const { deleteRootFolder } = useDeleteRootFolder(id);
-  const { setLibrary, isSaving } = useSetRootFolderLibrary(props);
+  const { setLibrary, isSaving, saveError } = useSetRootFolderLibrary(props);
 
   const handleLibraryChange = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
@@ -139,6 +140,14 @@ function RootFolderRow(props: RootFolderRowProps) {
               </>
             )}
           </div>
+
+          {saveError ? (
+            <div className={styles.saveError}>
+              {translate('RootFolderLibrarySaveError', {
+                message: getErrorMessage(saveError, saveError.message),
+              })}
+            </div>
+          ) : null}
         </div>
 
         {renderBadge(isUnavailable, isEmpty)}

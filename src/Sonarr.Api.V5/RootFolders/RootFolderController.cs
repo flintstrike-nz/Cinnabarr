@@ -34,7 +34,9 @@ public class RootFolderController : RestControllerWithSignalR<RootFolderResource
         _rootFolderService = rootFolderService;
         _parsingService = parsingService;
 
-        SharedValidator.RuleFor(c => c.Path)
+        // Only a folder being added is checked: an update only changes its library (the path stays), and an existing
+        // root folder would fail "already configured as a root folder".
+        PostValidator.RuleFor(c => c.Path)
             .Cascade(CascadeMode.Stop)
             .IsValidPath()
                        .SetValidator(rootFolderValidator)
