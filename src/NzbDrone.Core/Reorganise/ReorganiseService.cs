@@ -37,6 +37,10 @@ namespace NzbDrone.Core.Reorganise
         // Why the item won't be done, in words for the user; null when it will be.
         public string Problem { get; set; }
 
+        // A loose episode file that matched a series and episode and was turned down only because it is not an upgrade
+        // over what the library already has (or is the same release again): a copy nobody needs.
+        public bool IsRejectedDuplicate { get; set; }
+
         // What a loose file is imported with (only one of them is set, and only when it can be imported).
         public ManualImportItem EpisodeImport { get; set; }
         public MovieImportDecision MovieImport { get; set; }

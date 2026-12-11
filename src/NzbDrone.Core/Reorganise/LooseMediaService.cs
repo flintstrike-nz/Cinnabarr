@@ -6,6 +6,7 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.MediaFiles.EpisodeImport;
 using NzbDrone.Core.MediaFiles.EpisodeImport.Manual;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Movies;
@@ -28,6 +29,10 @@ namespace NzbDrone.Core.Reorganise
 
         // Moves the files that can go into their series or movie. Returns how many were moved.
         int Import(List<ReorganisePreviewItem> items);
+
+        // Whether a loose file is still a copy nobody needs (checked afresh), and removing it (to the recycle bin if one is set).
+        bool IsRejectedDuplicate(string path);
+        void DeleteFile(string path);
     }
 
     /// <summary>
@@ -50,6 +55,7 @@ namespace NzbDrone.Core.Reorganise
         private readonly IBuildFileNames _fileNameBuilder;
         private readonly IBuildMovieFileNames _movieFileNameBuilder;
         private readonly IDiskProvider _diskProvider;
+        private readonly IRecycleBinProvider _recycleBinProvider;
         private readonly Logger _logger;
 
         public LooseMediaService(IRootFolderService rootFolderService,
@@ -65,6 +71,7 @@ namespace NzbDrone.Core.Reorganise
                                  IBuildFileNames fileNameBuilder,
                                  IBuildMovieFileNames movieFileNameBuilder,
                                  IDiskProvider diskProvider,
+                                 IRecycleBinProvider recycleBinProvider,
                                  Logger logger)
         {
             _rootFolderService = rootFolderService;
@@ -80,6 +87,7 @@ namespace NzbDrone.Core.Reorganise
             _fileNameBuilder = fileNameBuilder;
             _movieFileNameBuilder = movieFileNameBuilder;
             _diskProvider = diskProvider;
+            _recycleBinProvider = recycleBinProvider;
             _logger = logger;
         }
 
@@ -134,6 +142,25 @@ namespace NzbDrone.Core.Reorganise
             }
 
             return items;
+        }
+
+        // The only reasons that make a file a copy nobody needs: the library already has this episode as good or better.
+        private static readonly ImportRejectionReason[] DuplicateReasons =
+        {
+            ImportRejectionReason.NotQualityUpgrade,
+            ImportRejectionReason.NotRevisionUpgrade,
+            ImportRejectionReason.NotCustomFormatUpgrade,
+            ImportRejectionReason.NotCustomFormatUpgradeAfterRename
+        };
+
+        public bool IsRejectedDuplicate(string path)
+        {
+            return _diskProvider.FileExists(path) && Find(path).Any(i => i.IsRejectedDuplicate && i.From.PathEquals(path));
+        }
+
+        public void DeleteFile(string path)
+        {
+            _recycleBinProvider.DeleteFile(path);
         }
 
         public int Import(List<ReorganisePreviewItem> items)
@@ -265,6 +292,7 @@ namespace NzbDrone.Core.Reorganise
                 else if (item.Rejections.Any())
                 {
                     preview.Problem = Describe(item.Rejections.Select(r => r.Message));
+                    preview.IsRejectedDuplicate = item.Rejections.All(r => DuplicateReasons.Contains(r.Reason));
                 }
                 else
                 {

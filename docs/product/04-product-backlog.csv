@@ -110,3 +110,4 @@ BL-144,Games,G2a frontend: covers on tiles; IGDB settings panel with test,Story,
 BL-145,Library,Doctor flags leftover folders (no video; only .nfo/.jpg/.txt etc.) for review and deletion after retention,Story,,Done,M,H,BL-131,Done,Done
 BL-146,Import,Series aliases; country suffix matching; SSEE numbers (306 = S03E06),Story,,Done,M,H,,Done,Done
 BL-147,Import,Loose files identified from the grab record; series name + episode title (specials); season/episode + title; Manual Import accepts unparsable names once series and episodes are chosen,Story,,Done,M,H,BL-146,Done,Done
+BL-148,Library,Doctor flags rejected loose files that are only 'not an upgrade' copies; deletes after retention with a re-check,Story,,Done,M,H,BL-145,Done,Done

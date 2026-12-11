@@ -10,7 +10,10 @@ namespace NzbDrone.Core.Doctor
 
         // A leftover folder (no video, only extras) inside a series or movie folder.
         SeriesFolder = 3,
-        MovieFolder = 4
+        MovieFolder = 4,
+
+        // A loose file in a library folder that is only a copy of what the library already has (not an upgrade).
+        RejectedFile = 5
     }
 
     public enum DoctorFlagState

@@ -7,6 +7,7 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Movies;
+using NzbDrone.Core.Reorganise;
 using NzbDrone.Core.Tv;
 
 namespace NzbDrone.Core.Doctor
@@ -32,6 +33,7 @@ namespace NzbDrone.Core.Doctor
         private readonly IDeleteMovieFiles _deleteMovieFiles;
         private readonly IConfigService _configService;
         private readonly ILeftoverFolderService _leftoverFolders;
+        private readonly ILooseMediaService _looseMedia;
         private readonly Logger _logger;
 
         public DoctorService(IDoctorFlagRepository flags,
@@ -43,6 +45,7 @@ namespace NzbDrone.Core.Doctor
                              IDeleteMovieFiles deleteMovieFiles,
                              IConfigService configService,
                              ILeftoverFolderService leftoverFolders,
+                             ILooseMediaService looseMedia,
                              Logger logger)
         {
             _flags = flags;
@@ -54,6 +57,7 @@ namespace NzbDrone.Core.Doctor
             _deleteMovieFiles = deleteMovieFiles;
             _configService = configService;
             _leftoverFolders = leftoverFolders;
+            _looseMedia = looseMedia;
             _logger = logger;
         }
 
@@ -242,20 +246,26 @@ namespace NzbDrone.Core.Doctor
 
         private static bool IsFileFlag(DoctorFlag flag) => flag.MediaType is DoctorMediaType.Series or DoctorMediaType.Movie;
 
-        public List<string> DescribeFolder(DoctorFlag flag) => _leftoverFolders.ListFileNames(flag.Path, 12);
+        public List<string> DescribeFolder(DoctorFlag flag)
+        {
+            return flag.MediaType == DoctorMediaType.RejectedFile
+                ? new List<string> { System.IO.Path.GetFileName(flag.Path) }
+                : _leftoverFolders.ListFileNames(flag.Path, 12);
+        }
 
         // Folders with no video in them, only extras: flagged for review and deleted after the retention period like a worse copy.
         private int ScanFolders()
         {
             var existing = _flags.All().Where(f => !IsFileFlag(f)).ToList();
             var hits = _leftoverFolders.FindAll();
-            var current = hits.Select(h => h.Folder.Path).ToHashSet(StringComparer.Ordinal);
+            var rejected = FindRejectedFiles();
+            var current = hits.Select(h => h.Folder.Path).Concat(rejected.Select(r => r.Path)).ToHashSet(StringComparer.Ordinal);
             var known = existing.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
             var added = 0;
 
             foreach (var flag in existing)
             {
-                var gone = flag.State == DoctorFlagState.Recovered ? !_leftoverFolders.Exists(flag.Path) : !current.Contains(flag.Path);
+                var gone = flag.State == DoctorFlagState.Recovered ? !Exists(flag) : !current.Contains(flag.Path);
 
                 if (gone)
                 {
@@ -279,13 +289,66 @@ namespace NzbDrone.Core.Doctor
                 added++;
             }
 
-            _logger.Info("Doctor flagged {0} new leftover folder(s)", added);
+            foreach (var file in rejected.Where(r => !known.Contains(r.Path)))
+            {
+                _flags.Insert(file);
+                added++;
+            }
+
+            _logger.Info("Doctor flagged {0} new leftover folder(s) or rejected file(s)", added);
 
             return added;
         }
 
+        private bool Exists(DoctorFlag flag)
+        {
+            return flag.MediaType == DoctorMediaType.RejectedFile ? System.IO.File.Exists(flag.Path) : _leftoverFolders.Exists(flag.Path);
+        }
+
+        // Loose files in the library folders that matched an episode and were turned down only because the library has
+        // it already, as good or better. A file that failed for any other reason (no series, a sample...) is never one.
+        private List<DoctorFlag> FindRejectedFiles()
+        {
+            try
+            {
+                return _looseMedia.Find(null)
+                    .Where(i => i.IsRejectedDuplicate && i.MediaType == ReorganiseMediaTypes.Episode)
+                    .Select(i => new DoctorFlag
+                    {
+                        MediaType = DoctorMediaType.RejectedFile,
+                        ItemId = i.MediaId,
+                        Path = i.From,
+                        Reason = i.Problem,
+                        State = DoctorFlagState.Flagged,
+                        FlaggedAt = DateTime.UtcNow
+                    })
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "Doctor could not look for rejected files");
+
+                return new List<DoctorFlag>();
+            }
+        }
+
         private void DeleteFolder(DoctorFlag flag)
         {
+            if (flag.MediaType == DoctorMediaType.RejectedFile)
+            {
+                if (_looseMedia.IsRejectedDuplicate(flag.Path))
+                {
+                    _looseMedia.DeleteFile(flag.Path);
+                }
+                else
+                {
+                    _logger.Info("Doctor is not deleting '{0}': it is no longer a rejected copy", flag.Path);
+                }
+
+                _flags.Delete(flag);
+                return;
+            }
+
             if (_leftoverFolders.IsStillLeftover(flag.MediaType, flag.ItemId, flag.Path))
             {
                 _leftoverFolders.Delete(flag.Path);

@@ -85,7 +85,7 @@ public class DoctorController : Controller
 
         foreach (var flag in _doctorService.GetFlags())
         {
-            var isFolder = flag.MediaType is DoctorMediaType.SeriesFolder or DoctorMediaType.MovieFolder;
+            var isFolder = flag.MediaType is DoctorMediaType.SeriesFolder or DoctorMediaType.MovieFolder or DoctorMediaType.RejectedFile;
             var resource = new DoctorFlagResource
             {
                 Id = flag.Id,
@@ -94,6 +94,7 @@ public class DoctorController : Controller
                     DoctorMediaType.Series => "series",
                     DoctorMediaType.Movie => "movie",
                     DoctorMediaType.SeriesFolder => "seriesFolder",
+                    DoctorMediaType.RejectedFile => "rejectedFile",
                     _ => "movieFolder"
                 },
                 ItemId = flag.ItemId,
@@ -106,7 +107,7 @@ public class DoctorController : Controller
             {
                 resource.Path = flag.Path;
                 resource.Files = _doctorService.DescribeFolder(flag);
-                resource.Title = flag.MediaType == DoctorMediaType.SeriesFolder
+                resource.Title = flag.MediaType is DoctorMediaType.SeriesFolder or DoctorMediaType.RejectedFile
                     ? _seriesService.GetSeries(flag.ItemId)?.Title
                     : _movieService.GetMovie(flag.ItemId)?.Title;
             }
