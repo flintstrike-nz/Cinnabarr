@@ -95,3 +95,11 @@ A move updates the library path and tells Jellyfin / Emby (if connected in Setti
 7. **Search games:** on the Games page, *Search games* searches your indexers for one platform's games. *Grab* downloads the release with the built-in engine into that platform's folder in your Games root folder; only its game files are downloaded, and the game appears in the library once it has finished. In Downloads it is labelled as a game. Only download games you have the right to: what you download is your responsibility.
 
 **On the TV:** open `http://<your-pc>:8989/tv` in the TV's web browser for a controller-driven launcher. See [TV.md](TV.md).
+
+## Matching downloads to your series
+
+A file or download is matched to a series by the name in its file name. Three things help when the name does not match your series exactly:
+
+- **Aliases.** Edit a series and fill in **Aliases** with the other names it goes by, for example *The Venture Brothers* for *The Venture Bros.* A file named with any of them is matched to that series.
+- **Country in the title.** A series whose title ends with its country, like *Guy Montgomery's Guy Mont Spelling Bee (NZ)*, is matched by the name without it. If two series differ only by country (the UK and US *The Office*), it does not guess.
+- **Season and episode as one number.** *Show - 306 - Title* is read as season 3, episode 6 (and 1105 as season 11, episode 5) when that episode exists. This is for ordinary series only, not anime.
