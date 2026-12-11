@@ -6,7 +6,11 @@ namespace NzbDrone.Core.Doctor
     public enum DoctorMediaType
     {
         Series = 1,
-        Movie = 2
+        Movie = 2,
+
+        // A leftover folder (no video, only extras) inside a series or movie folder.
+        SeriesFolder = 3,
+        MovieFolder = 4
     }
 
     public enum DoctorFlagState
@@ -34,6 +38,9 @@ namespace NzbDrone.Core.Doctor
 
         // Why this copy is the worse one, e.g. "Lower bitrate than the kept copy".
         public string Reason { get; set; }
+
+        // The folder, for a folder flag.
+        public string Path { get; set; }
 
         public DoctorFlagState State { get; set; }
         public DateTime FlaggedAt { get; set; }

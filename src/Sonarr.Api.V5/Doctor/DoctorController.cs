@@ -33,6 +33,10 @@ public class DoctorFlagResource
     public DateTime DeleteAfter { get; set; }
     public DoctorFileResource? Flagged { get; set; }
     public DoctorFileResource? Kept { get; set; }
+
+    // A leftover folder: where it is and what is in it.
+    public string? Path { get; set; }
+    public List<string>? Files { get; set; }
 }
 
 public class DoctorSettingsResource
@@ -81,17 +85,32 @@ public class DoctorController : Controller
 
         foreach (var flag in _doctorService.GetFlags())
         {
+            var isFolder = flag.MediaType is DoctorMediaType.SeriesFolder or DoctorMediaType.MovieFolder;
             var resource = new DoctorFlagResource
             {
                 Id = flag.Id,
-                MediaType = flag.MediaType == DoctorMediaType.Series ? "series" : "movie",
+                MediaType = flag.MediaType switch
+                {
+                    DoctorMediaType.Series => "series",
+                    DoctorMediaType.Movie => "movie",
+                    DoctorMediaType.SeriesFolder => "seriesFolder",
+                    _ => "movieFolder"
+                },
                 ItemId = flag.ItemId,
                 Reason = flag.Reason,
                 FlaggedAt = flag.FlaggedAt,
                 DeleteAfter = flag.FlaggedAt.AddDays(retention)
             };
 
-            if (flag.MediaType == DoctorMediaType.Series)
+            if (isFolder)
+            {
+                resource.Path = flag.Path;
+                resource.Files = _doctorService.DescribeFolder(flag);
+                resource.Title = flag.MediaType == DoctorMediaType.SeriesFolder
+                    ? _seriesService.GetSeries(flag.ItemId)?.Title
+                    : _movieService.GetMovie(flag.ItemId)?.Title;
+            }
+            else if (flag.MediaType == DoctorMediaType.Series)
             {
                 resource.Title = _seriesService.GetSeries(flag.ItemId)?.Title;
                 resource.Flagged = ToResource(_episodeFileService.Get(flag.FileId));

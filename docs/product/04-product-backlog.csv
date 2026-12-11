@@ -107,3 +107,4 @@ BL-141,Update,Update banner (GitHub commit check) and cron update script,Story,,
 BL-142,Games,G1 Games page and root folder Games option (frontend),Story,,Done,S,H,BL-137,Done,Done
 BL-143,Games,G2a IGDB metadata and covers (backend): settings; token; search; apply; cover cache; API,Story,,Done (needs live IGDB key to verify),M,H,BL-138,Done,Done
 BL-144,Games,G2a frontend: covers on tiles; IGDB settings panel with test,Story,,Done,S,H,BL-143,Done,Done
+BL-145,Library,Doctor flags leftover folders (no video; only .nfo/.jpg/.txt etc.) for review and deletion after retention,Story,,Done,M,H,BL-131,Done,Done

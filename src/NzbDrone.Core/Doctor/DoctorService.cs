@@ -18,6 +18,7 @@ namespace NzbDrone.Core.Doctor
         void Recover(int flagId, bool keepBoth);
         void Delete(int flagId);
         int DeleteExpired();
+        List<string> DescribeFolder(DoctorFlag flag);
     }
 
     public class DoctorService : IDoctorService, IExecute<DoctorCommand>
@@ -30,6 +31,7 @@ namespace NzbDrone.Core.Doctor
         private readonly IDeleteMediaFiles _deleteEpisodeFiles;
         private readonly IDeleteMovieFiles _deleteMovieFiles;
         private readonly IConfigService _configService;
+        private readonly ILeftoverFolderService _leftoverFolders;
         private readonly Logger _logger;
 
         public DoctorService(IDoctorFlagRepository flags,
@@ -40,6 +42,7 @@ namespace NzbDrone.Core.Doctor
                              IDeleteMediaFiles deleteEpisodeFiles,
                              IDeleteMovieFiles deleteMovieFiles,
                              IConfigService configService,
+                             ILeftoverFolderService leftoverFolders,
                              Logger logger)
         {
             _flags = flags;
@@ -50,6 +53,7 @@ namespace NzbDrone.Core.Doctor
             _deleteEpisodeFiles = deleteEpisodeFiles;
             _deleteMovieFiles = deleteMovieFiles;
             _configService = configService;
+            _leftoverFolders = leftoverFolders;
             _logger = logger;
         }
 
@@ -61,7 +65,7 @@ namespace NzbDrone.Core.Doctor
         public int Scan()
         {
             var candidates = new List<DoctorCandidate>();
-            var existing = _flags.All().ToList();
+            var existing = _flags.All().Where(IsFileFlag).ToList();
             var protectedFiles = existing.Where(f => f.State == DoctorFlagState.Recovered)
                                          .Select(f => (f.MediaType, f.FileId))
                                          .ToHashSet();
@@ -161,7 +165,7 @@ namespace NzbDrone.Core.Doctor
 
             _logger.Info("Doctor flagged {0} new duplicate file(s)", added);
 
-            return added;
+            return added + ScanFolders();
         }
 
         // Keeps the file. The other copies of the same thing are flagged on the next scan, so this also works for
@@ -194,6 +198,12 @@ namespace NzbDrone.Core.Doctor
         public void Delete(int flagId)
         {
             var flag = _flags.Get(flagId);
+
+            if (!IsFileFlag(flag))
+            {
+                DeleteFolder(flag);
+                return;
+            }
 
             if (flag.MediaType == DoctorMediaType.Series)
             {
@@ -228,6 +238,65 @@ namespace NzbDrone.Core.Doctor
             }
 
             return deleted;
+        }
+
+        private static bool IsFileFlag(DoctorFlag flag) => flag.MediaType is DoctorMediaType.Series or DoctorMediaType.Movie;
+
+        public List<string> DescribeFolder(DoctorFlag flag) => _leftoverFolders.ListFileNames(flag.Path, 12);
+
+        // Folders with no video in them, only extras: flagged for review and deleted after the retention period like a worse copy.
+        private int ScanFolders()
+        {
+            var existing = _flags.All().Where(f => !IsFileFlag(f)).ToList();
+            var hits = _leftoverFolders.FindAll();
+            var current = hits.Select(h => h.Folder.Path).ToHashSet(StringComparer.Ordinal);
+            var known = existing.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
+            var added = 0;
+
+            foreach (var flag in existing)
+            {
+                var gone = flag.State == DoctorFlagState.Recovered ? !_leftoverFolders.Exists(flag.Path) : !current.Contains(flag.Path);
+
+                if (gone)
+                {
+                    _flags.Delete(flag);
+                }
+            }
+
+            foreach (var hit in hits.Where(h => !known.Contains(h.Folder.Path)))
+            {
+                var kinds = hit.Folder.FileNames.Select(n => System.IO.Path.GetExtension(n).TrimStart('.').ToLowerInvariant()).Where(e => e.Length > 0).Distinct().Take(6);
+
+                _flags.Insert(new DoctorFlag
+                {
+                    MediaType = hit.MediaType,
+                    ItemId = hit.ItemId,
+                    Path = hit.Folder.Path,
+                    Reason = $"No video here, only {hit.Folder.FileNames.Count} extra file(s) ({string.Join(", ", kinds)})",
+                    State = DoctorFlagState.Flagged,
+                    FlaggedAt = DateTime.UtcNow
+                });
+                added++;
+            }
+
+            _logger.Info("Doctor flagged {0} new leftover folder(s)", added);
+
+            return added;
+        }
+
+        private void DeleteFolder(DoctorFlag flag)
+        {
+            if (_leftoverFolders.IsStillLeftover(flag.MediaType, flag.ItemId, flag.Path))
+            {
+                _leftoverFolders.Delete(flag.Path);
+            }
+            else
+            {
+                // Something changed since it was flagged (a video appeared, or it is gone): never delete on old information.
+                _logger.Info("Doctor is not deleting '{0}': it is no longer a leftover folder", flag.Path);
+            }
+
+            _flags.Delete(flag);
         }
 
         public void Execute(DoctorCommand message)

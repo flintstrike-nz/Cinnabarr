@@ -17,7 +17,7 @@ export interface DoctorFile {
 
 export interface DoctorFlag {
   id: number;
-  mediaType: 'series' | 'movie';
+  mediaType: 'series' | 'movie' | 'seriesFolder' | 'movieFolder';
   itemId: number;
   title?: string;
   reason?: string;
@@ -25,6 +25,10 @@ export interface DoctorFlag {
   deleteAfter: string;
   flagged?: DoctorFile;
   kept?: DoctorFile;
+
+  // A leftover folder (no video, only extras): where it is and what is in it.
+  path?: string;
+  files?: string[];
 }
 
 export interface DoctorSettings {

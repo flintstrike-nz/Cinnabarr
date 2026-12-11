@@ -75,6 +75,8 @@ function ReviewItem({ flag }: { flag: DoctorFlag }) {
   const handleKeepThisPress = useCallback(() => recover(false), [recover]);
   const handleKeepBothPress = useCallback(() => recover(true), [recover]);
 
+  const isFolder =
+    flag.mediaType === 'seriesFolder' || flag.mediaType === 'movieFolder';
   const isBusy = isDeleting || isRecovering;
   const error = deleteError ?? recoverError;
 
@@ -90,20 +92,30 @@ function ReviewItem({ flag }: { flag: DoctorFlag }) {
         </span>
       </div>
 
-      <div className={styles.copies}>
-        <Copy
-          mediaType={flag.mediaType}
-          file={flag.flagged}
-          label={translate('DoctorFlaggedCopy')}
-          className={styles.flagged}
-        />
-        <Copy
-          mediaType={flag.mediaType}
-          file={flag.kept}
-          label={translate('DoctorKeptCopy')}
-          className={styles.kept}
-        />
-      </div>
+      {isFolder ? (
+        <div className={`${styles.copy} ${styles.flagged}`}>
+          <div className={styles.copyTitle}>
+            {translate('DoctorLeftoverFolder')}
+          </div>
+          <div className={styles.path}>{flag.path}</div>
+          <div className={styles.facts}>{(flag.files ?? []).join(' · ')}</div>
+        </div>
+      ) : (
+        <div className={styles.copies}>
+          <Copy
+            mediaType={flag.mediaType}
+            file={flag.flagged}
+            label={translate('DoctorFlaggedCopy')}
+            className={styles.flagged}
+          />
+          <Copy
+            mediaType={flag.mediaType}
+            file={flag.kept}
+            label={translate('DoctorKeptCopy')}
+            className={styles.kept}
+          />
+        </div>
+      )}
 
       <div className={styles.actions}>
         <Button
@@ -111,14 +123,24 @@ function ReviewItem({ flag }: { flag: DoctorFlag }) {
           isDisabled={isBusy}
           onPress={handleDeletePress}
         >
-          {translate('DoctorDeleteFlagged')}
+          {isFolder
+            ? translate('DoctorDeleteFolder')
+            : translate('DoctorDeleteFlagged')}
         </Button>
-        <Button isDisabled={isBusy} onPress={handleKeepThisPress}>
-          {translate('DoctorKeepFlagged')}
-        </Button>
-        <Button isDisabled={isBusy} onPress={handleKeepBothPress}>
-          {translate('DoctorKeepBoth')}
-        </Button>
+        {isFolder ? (
+          <Button isDisabled={isBusy} onPress={handleKeepThisPress}>
+            {translate('DoctorKeepFolder')}
+          </Button>
+        ) : (
+          <>
+            <Button isDisabled={isBusy} onPress={handleKeepThisPress}>
+              {translate('DoctorKeepFlagged')}
+            </Button>
+            <Button isDisabled={isBusy} onPress={handleKeepBothPress}>
+              {translate('DoctorKeepBoth')}
+            </Button>
+          </>
+        )}
       </div>
 
       {error ? <div>{getErrorMessage(error)}</div> : null}
@@ -126,9 +148,13 @@ function ReviewItem({ flag }: { flag: DoctorFlag }) {
       <ConfirmModal
         isOpen={isDeleteOpen}
         kind={kinds.DANGER}
-        title={translate('DoctorDeleteFlagged')}
+        title={
+          isFolder
+            ? translate('DoctorDeleteFolder')
+            : translate('DoctorDeleteFlagged')
+        }
         message={translate('DoctorDeleteConfirm', {
-          path: flag.flagged?.path ?? '',
+          path: (isFolder ? flag.path : flag.flagged?.path) ?? '',
         })}
         confirmLabel={translate('Delete')}
         onConfirm={handleDeleteConfirm}
