@@ -63,6 +63,7 @@ function EditSeriesModalContent({
     path,
     pendingPath,
     tags,
+    aliases,
     rootFolderPath: initialRootFolderPath,
     statistics = {} as Statistics,
   } = series;
@@ -100,6 +101,7 @@ function EditSeriesModalContent({
         language,
         path,
         tags,
+        aliases,
       },
       pendingChanges,
       saveError
@@ -114,6 +116,7 @@ function EditSeriesModalContent({
     language,
     path,
     tags,
+    aliases,
     pendingChanges,
     saveError,
   ]);
@@ -325,6 +328,19 @@ function EditSeriesModalContent({
               includeFiles={false}
               onChange={handleInputChange}
             />
+          </FormRow>
+
+          <FormRow size={sizes.MEDIUM}>
+            <FormLabel>{translate('SeriesAliases')}</FormLabel>
+
+            <FormInput
+              type={inputTypes.TEXT_TAG}
+              name="aliases"
+              {...settings.aliases}
+              onChange={handleInputChange}
+            />
+
+            <FormInputHelpText text={translate('SeriesAliasesHelpText')} />
           </FormRow>
 
           <FormRow size={sizes.MEDIUM}>

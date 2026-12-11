@@ -115,6 +115,7 @@ interface Series extends ModelBase {
   statistics?: Statistics;
   status: SeriesStatus;
   tags: number[];
+  aliases: string[];
   title: string;
   originalTitle?: string;
   titleSlug: string;

@@ -59,6 +59,7 @@ public class SeriesResource : RestResource
     public List<string>? Genres { get; set; }
     public string? OriginalCountry { get; set; }
     public HashSet<int>? Tags { get; set; }
+    public List<string>? Aliases { get; set; }
     public DateTime Added { get; set; }
     public AddSeriesOptions? AddOptions { get; set; }
     public Ratings? Ratings { get; set; }
@@ -116,6 +117,7 @@ public static class SeriesResourceMapper
             Certification = model.Certification,
             Genres = model.Genres,
             Tags = model.Tags,
+            Aliases = model.Aliases,
             Added = model.Added,
             AddOptions = model.AddOptions,
             Ratings = model.Ratings
@@ -163,6 +165,7 @@ public static class SeriesResourceMapper
             Certification = resource.Certification,
             Genres = resource.Genres,
             Tags = resource.Tags,
+            Aliases = resource.Aliases ?? new List<string>(),
             Added = resource.Added,
             AddOptions = resource.AddOptions,
             Ratings = resource.Ratings

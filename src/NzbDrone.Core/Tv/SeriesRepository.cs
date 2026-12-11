@@ -41,7 +41,38 @@ namespace NzbDrone.Core.Tv
             var series = Query(s => s.CleanOriginalTitle == cleanTitle || s.CleanTitle == cleanTitle)
                                         .ToList();
 
-            return ReturnSingleSeriesOrThrow(PreferCleanTitleMatches(series, cleanTitle));
+            var matches = PreferCleanTitleMatches(series, cleanTitle);
+
+            if (matches.Any())
+            {
+                return ReturnSingleSeriesOrThrow(matches);
+            }
+
+            // Nothing by its own name: a name the user gave it, or its name with the country TVDB adds to tell it apart
+            // from another series of the same name, which a release never carries. One match only: more is a guess.
+            var others = FindByAliasOrCountry(cleanTitle);
+
+            return others.Count == 1 ? others[0] : null;
+        }
+
+        // The countries a series title can end with in brackets, such as "Guy Montgomery's Guy Mont Spelling Bee (NZ)".
+        private static readonly string[] CountrySuffixes = { "us", "uk", "gb", "au", "nz", "ca", "ie", "fr", "de", "es", "it", "nl", "se", "no", "dk", "fi", "jp", "kr", "za", "in", "br", "mx" };
+
+        private List<Series> FindByAliasOrCountry(string cleanTitle)
+        {
+            var withCountry = CountrySuffixes.Select(c => cleanTitle + c).ToList();
+            var found = Query(s => withCountry.Contains(s.CleanTitle)).ToList();
+
+            var builder = Builder().Where("instr(\"Series\".\"CleanAliases\", @needle) > 0", new { needle = "\"" + cleanTitle + "\"" });
+
+            if (_database.DatabaseType == DatabaseType.PostgreSQL)
+            {
+                builder = Builder().Where("strpos(\"Series\".\"CleanAliases\", @needle) > 0", new { needle = "\"" + cleanTitle + "\"" });
+            }
+
+            found.AddRange(Query(builder));
+
+            return found.GroupBy(s => s.Id).Select(g => g.First()).ToList();
         }
 
         public Series FindByTitle(string cleanTitle, int year)

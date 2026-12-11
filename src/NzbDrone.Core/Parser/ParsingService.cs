@@ -723,6 +723,13 @@ namespace NzbDrone.Core.Parser
                     episodes.AddIfNotNull(episode);
                 }
 
+                // A standard series has no absolute numbers, and a name like "Show - 306 - Title" means season 3, episode 6
+                // (or 1105 for season 11, episode 5). Only when that season and episode exist.
+                if (episodes.Empty() && series.SeriesType != SeriesTypes.Anime && absoluteEpisodeNumber is >= 100 and <= 9999)
+                {
+                    episodes.AddIfNotNull(_episodeService.FindEpisode(series.Id, absoluteEpisodeNumber / 100, absoluteEpisodeNumber % 100));
+                }
+
                 foreach (var episode in episodes)
                 {
                     _logger.Debug("Using absolute episode number {0} for: {1} - TVDB: {2}x{3:00}",

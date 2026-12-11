@@ -809,5 +809,47 @@ namespace NzbDrone.Core.Test.ParserTests.ParsingServiceTests
             Mocker.GetMock<IEpisodeService>()
                   .Verify(v => v.FindEpisode(_series.TvdbId, _parsedEpisodeInfo.SeasonNumbers.First(), _parsedEpisodeInfo.EpisodeNumbers.First()), Times.Once());
         }
+
+        private void GivenAbsoluteOnly(int number)
+        {
+            // What the parser gives "Show - 306 - Title": season 0 and the absolute number.
+            _parsedEpisodeInfo.SeasonNumbers = [0];
+            _parsedEpisodeInfo.EpisodeNumbers = [];
+            _parsedEpisodeInfo.AbsoluteEpisodeNumbers = [number];
+
+            Mocker.GetMock<IEpisodeService>().Setup(s => s.FindEpisodesBySceneNumbering(_series.Id, It.IsAny<int>())).Returns(new List<Episode>());
+        }
+
+        [TestCase(306, 3, 6)]
+        [TestCase(1105, 11, 5)]
+        public void should_read_a_three_or_four_digit_number_as_season_and_episode_for_a_standard_series(int number, int season, int episode)
+        {
+            _series.SeriesType = SeriesTypes.Standard;
+            GivenAbsoluteOnly(number);
+
+            Mocker.GetMock<IEpisodeService>().Setup(s => s.FindEpisode(_series.Id, season, episode)).Returns(_episodes.First());
+
+            Subject.GetEpisodes(_parsedEpisodeInfo, _series, true).Should().ContainSingle();
+        }
+
+        [Test]
+        public void should_find_nothing_when_that_season_and_episode_do_not_exist()
+        {
+            _series.SeriesType = SeriesTypes.Standard;
+            GivenAbsoluteOnly(399);
+
+            Subject.GetEpisodes(_parsedEpisodeInfo, _series, true).Should().BeEmpty();
+        }
+
+        [Test]
+        public void should_not_read_an_anime_absolute_number_as_season_and_episode()
+        {
+            _series.SeriesType = SeriesTypes.Anime;
+            GivenAbsoluteOnly(306);
+
+            Mocker.GetMock<IEpisodeService>().Setup(s => s.FindEpisode(_series.Id, 3, 6)).Returns(_episodes.First());
+
+            Subject.GetEpisodes(_parsedEpisodeInfo, _series, true).Should().BeEmpty();
+        }
     }
 }

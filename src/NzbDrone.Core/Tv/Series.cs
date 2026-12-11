@@ -4,12 +4,15 @@ using System.Linq;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.Parser;
 using NzbDrone.Core.Profiles.Qualities;
 
 namespace NzbDrone.Core.Tv
 {
     public class Series : ModelBase
     {
+        private List<string> _aliases = new List<string>();
+
         public Series()
         {
             Images = new List<MediaCover.MediaCover>();
@@ -80,6 +83,7 @@ namespace NzbDrone.Core.Tv
         public string OriginalCountry { get; set; }
         public string OriginalTitle { get; set; }
         public string CleanOriginalTitle { get; set; }
+
         public string SeasonType { get; set; }
         public List<SeasonType> SeasonTypes { get; set; }
         public List<SeriesTranslation> Translations { get; set; }
@@ -88,6 +92,20 @@ namespace NzbDrone.Core.Tv
         // Overrides the global seeding goal for this series' files (roadmap §4.10); null to use the global one.
         public Download.Engine.EngineSeedingRule SeedingRule { get; set; }
         public HashSet<int> Tags { get; set; }
+
+        // Other names the series goes by in release names (The Venture Brothers for The Venture Bros.), entered by the user.
+        // The cleaned form is what a release title is matched against; it follows the aliases by itself.
+        public List<string> Aliases
+        {
+            get => _aliases;
+            set
+            {
+                _aliases = value ?? new List<string>();
+                CleanAliases = _aliases.Select(a => a.CleanSeriesTitle()).Where(a => a.IsNotNullOrWhiteSpace()).Distinct().ToList();
+            }
+        }
+
+        public List<string> CleanAliases { get; set; } = new List<string>();
         public AddSeriesOptions AddOptions { get; set; }
 
         public override string ToString()
@@ -116,6 +134,7 @@ namespace NzbDrone.Core.Tv
             SeriesType = otherSeries.SeriesType;
             RootFolderPath = otherSeries.RootFolderPath;
             Tags = otherSeries.Tags;
+            Aliases = otherSeries.Aliases;
             AddOptions = otherSeries.AddOptions;
 
             Language = otherSeries.Language;
