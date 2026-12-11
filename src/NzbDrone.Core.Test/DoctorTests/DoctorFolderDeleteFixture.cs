@@ -1,6 +1,7 @@
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Core.Doctor;
+using NzbDrone.Core.Reorganise;
 using NzbDrone.Core.Test.Framework;
 
 namespace NzbDrone.Core.Test.DoctorTests
@@ -39,6 +40,33 @@ namespace NzbDrone.Core.Test.DoctorTests
 
             Mocker.GetMock<ILeftoverFolderService>().Verify(s => s.Delete(It.IsAny<string>()), Times.Never());
             Mocker.GetMock<IDoctorFlagRepository>().Verify(r => r.Delete(_flag), Times.Once());
+        }
+
+        [Test]
+        public void should_delete_a_rejected_file_that_is_still_a_copy_nobody_needs()
+        {
+            var flag = new DoctorFlag { Id = 6, MediaType = DoctorMediaType.RejectedFile, ItemId = 2, Path = "/tv/Show.S01E02.mkv", State = DoctorFlagState.Flagged };
+            Mocker.GetMock<IDoctorFlagRepository>().Setup(r => r.Get(6)).Returns(flag);
+            Mocker.GetMock<ILooseMediaService>().Setup(s => s.IsRejectedDuplicate(flag.Path)).Returns(true);
+
+            Subject.Delete(6);
+
+            Mocker.GetMock<ILooseMediaService>().Verify(s => s.DeleteFile(flag.Path), Times.Once());
+            Mocker.GetMock<IDoctorFlagRepository>().Verify(r => r.Delete(flag), Times.Once());
+        }
+
+        [Test]
+        public void should_not_delete_a_rejected_file_that_is_no_longer_a_rejected_copy()
+        {
+            // The better file was removed since, so this one would now be an upgrade: it must stay.
+            var flag = new DoctorFlag { Id = 6, MediaType = DoctorMediaType.RejectedFile, ItemId = 2, Path = "/tv/Show.S01E02.mkv", State = DoctorFlagState.Flagged };
+            Mocker.GetMock<IDoctorFlagRepository>().Setup(r => r.Get(6)).Returns(flag);
+            Mocker.GetMock<ILooseMediaService>().Setup(s => s.IsRejectedDuplicate(flag.Path)).Returns(false);
+
+            Subject.Delete(6);
+
+            Mocker.GetMock<ILooseMediaService>().Verify(s => s.DeleteFile(It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IDoctorFlagRepository>().Verify(r => r.Delete(flag), Times.Once());
         }
     }
 }

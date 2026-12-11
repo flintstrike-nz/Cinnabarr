@@ -17,7 +17,12 @@ export interface DoctorFile {
 
 export interface DoctorFlag {
   id: number;
-  mediaType: 'series' | 'movie' | 'seriesFolder' | 'movieFolder';
+  mediaType:
+    | 'series'
+    | 'movie'
+    | 'seriesFolder'
+    | 'movieFolder'
+    | 'rejectedFile';
   itemId: number;
   title?: string;
   reason?: string;

@@ -75,8 +75,11 @@ function ReviewItem({ flag }: { flag: DoctorFlag }) {
   const handleKeepThisPress = useCallback(() => recover(false), [recover]);
   const handleKeepBothPress = useCallback(() => recover(true), [recover]);
 
+  const isRejectedFile = flag.mediaType === 'rejectedFile';
   const isFolder =
-    flag.mediaType === 'seriesFolder' || flag.mediaType === 'movieFolder';
+    flag.mediaType === 'seriesFolder' ||
+    flag.mediaType === 'movieFolder' ||
+    isRejectedFile;
   const isBusy = isDeleting || isRecovering;
   const error = deleteError ?? recoverError;
 
@@ -95,7 +98,9 @@ function ReviewItem({ flag }: { flag: DoctorFlag }) {
       {isFolder ? (
         <div className={`${styles.copy} ${styles.flagged}`}>
           <div className={styles.copyTitle}>
-            {translate('DoctorLeftoverFolder')}
+            {isRejectedFile
+              ? translate('DoctorRejectedFile')
+              : translate('DoctorLeftoverFolder')}
           </div>
           <div className={styles.path}>{flag.path}</div>
           <div className={styles.facts}>{(flag.files ?? []).join(' · ')}</div>
@@ -124,12 +129,16 @@ function ReviewItem({ flag }: { flag: DoctorFlag }) {
           onPress={handleDeletePress}
         >
           {isFolder
-            ? translate('DoctorDeleteFolder')
+            ? translate(
+                isRejectedFile ? 'DoctorDeleteRejected' : 'DoctorDeleteFolder'
+              )
             : translate('DoctorDeleteFlagged')}
         </Button>
         {isFolder ? (
           <Button isDisabled={isBusy} onPress={handleKeepThisPress}>
-            {translate('DoctorKeepFolder')}
+            {translate(
+              isRejectedFile ? 'DoctorKeepRejected' : 'DoctorKeepFolder'
+            )}
           </Button>
         ) : (
           <>
@@ -150,7 +159,9 @@ function ReviewItem({ flag }: { flag: DoctorFlag }) {
         kind={kinds.DANGER}
         title={
           isFolder
-            ? translate('DoctorDeleteFolder')
+            ? translate(
+                isRejectedFile ? 'DoctorDeleteRejected' : 'DoctorDeleteFolder'
+              )
             : translate('DoctorDeleteFlagged')
         }
         message={translate('DoctorDeleteConfirm', {
