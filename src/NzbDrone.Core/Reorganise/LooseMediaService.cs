@@ -41,6 +41,7 @@ namespace NzbDrone.Core.Reorganise
         private readonly ISeriesService _seriesService;
         private readonly IMovieService _movieService;
         private readonly IManualImportService _manualImportService;
+        private readonly ILooseFileIdentifier _looseFileIdentifier;
         private readonly IExecute<ManualImportCommand> _manualImport;
         private readonly IMovieParsingService _movieParsingService;
         private readonly MovieImportDecisionMaker _movieImportDecisionMaker;
@@ -55,6 +56,7 @@ namespace NzbDrone.Core.Reorganise
                                  ISeriesService seriesService,
                                  IMovieService movieService,
                                  IManualImportService manualImportService,
+                                 ILooseFileIdentifier looseFileIdentifier,
                                  IExecute<ManualImportCommand> manualImport,
                                  IMovieParsingService movieParsingService,
                                  MovieImportDecisionMaker movieImportDecisionMaker,
@@ -69,6 +71,7 @@ namespace NzbDrone.Core.Reorganise
             _seriesService = seriesService;
             _movieService = movieService;
             _manualImportService = manualImportService;
+            _looseFileIdentifier = looseFileIdentifier;
             _manualImport = manualImport;
             _movieParsingService = movieParsingService;
             _movieImportDecisionMaker = movieImportDecisionMaker;
@@ -235,8 +238,10 @@ namespace NzbDrone.Core.Reorganise
                 yield break;
             }
 
-            foreach (var item in found)
+            foreach (var original in found)
             {
+                var item = original.Series == null ? Identify(original) : original;
+
                 var preview = new ReorganisePreviewItem
                 {
                     Kind = ReorganiseKinds.Import,
@@ -268,6 +273,31 @@ namespace NzbDrone.Core.Reorganise
                 }
 
                 yield return preview;
+            }
+        }
+
+        // A file whose name doesn't match a series, but which can be told some other way (see LooseFileIdentifier): it is
+        // looked at again as that series' episodes, the way Manual Import does once a series is chosen.
+        private ManualImportItem Identify(ManualImportItem item)
+        {
+            try
+            {
+                var match = _looseFileIdentifier.Identify(item.Path);
+
+                if (match == null)
+                {
+                    return item;
+                }
+
+                _logger.Info("'{0}' is {1} {2}, found from {3}", item.Path, match.Series.Title, string.Join(", ", match.Episodes.Select(e => $"S{e.SeasonNumber:00}E{e.EpisodeNumber:00}")), match.How);
+
+                return _manualImportService.ReprocessItem(item.Path, null, match.Series.Id, match.Episodes.First().SeasonNumber, match.Episodes.Select(e => e.Id).ToList(), null, item.Quality, item.Languages, 0, item.ReleaseType);
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Could not identify '{0}'", item.Path);
+
+                return item;
             }
         }
 

@@ -44,9 +44,14 @@ namespace NzbDrone.Core.MediaFiles.EpisodeImport.Aggregation
             // A file the built-in engine holds under its hidden pending name is checked as the media file it is.
             var isMediaFile = MediaFileExtensions.Extensions.Contains(Path.GetExtension(EngineFileMapper.GetNameWithoutPendingSuffix(localEpisode.Path)));
 
+            // A name that can't be parsed only stops an import when nothing else says what the file is. Once the series
+            // and episodes are known (picked in Manual Import, or found from the download), the name no longer matters.
+            var isKnown = localEpisode.Series != null && localEpisode.Episodes?.Any() == true;
+
             if (localEpisode.DownloadClientEpisodeInfo == null &&
                 localEpisode.FolderEpisodeInfo == null &&
-                localEpisode.FileEpisodeInfo == null)
+                localEpisode.FileEpisodeInfo == null &&
+                !isKnown)
             {
                 if (isMediaFile)
                 {
